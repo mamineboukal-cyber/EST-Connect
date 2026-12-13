@@ -60,12 +60,31 @@ function showLoginError() {
   }
 }
 
+// Show the dev login box, but only when the server says it is allowed.
+// Each demo user is a normal link: the server logs us in and redirects.
+function showDevLogin(config) {
+  if (config.dev_login !== true) {
+    return;
+  }
+  const buttons = document.getElementById("dev-buttons");
+  for (const username of config.dev_usernames) {
+    const link = makeLink(
+      username,
+      "/api/auth/dev-login?username=" + encodeURIComponent(username)
+    );
+    link.className = "button";
+    buttons.append(link, " ");
+  }
+  document.getElementById("dev-login").hidden = false;
+}
+
 // Ask the API which email domains are accepted, and show them on the page.
 async function showAllowedDomains() {
   try {
     const data = await api("/auth/config");
     document.getElementById("allowed-domains").textContent =
       data.allowed_domains.join(", ");
+    showDevLogin(data);
   } catch (error) {
     // This hint is not essential: the login button still works without it.
     document.getElementById("allowed-domains").textContent = "your school domain";

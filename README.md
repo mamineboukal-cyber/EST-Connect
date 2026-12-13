@@ -160,6 +160,26 @@ The tables are in `app/schema_social.sql`. `init_db` runs `schema.sql`, then eve
 
 FastAPI also generates interactive docs at http://localhost:8000/docs.
 
+## Try the app without Google
+
+For local testing you can sign in as a demo user, without Google. Keep `APP_URL=http://localhost:8000` in `.env`.
+
+**With Docker Compose**
+
+1. In `.env`, set `DEV_LOGIN=true`.
+2. Start the stack: `docker compose up -d --build`
+3. Fill the database with demo users, posts, polls, follows, an event and messages (safe to run many times):
+   ```bash
+   docker compose exec web python -m app.seed_demo
+   ```
+4. Open http://localhost:8000/login.html: a box **Dev login (local only)** shows one button for each demo user (alice, bob, carol, dave).
+
+**Alternative: uvicorn on your computer**
+
+Set `DEV_LOGIN=true` in `.env`, run `python -m app.seed_demo`, start the app with `uvicorn app.main:app --reload --env-file .env`, and open `login.html`.
+
+The dev login answers 404 (as if it did not exist) unless **all** of this is true: `DEV_LOGIN` is exactly `true`, `APP_URL` starts with `http://localhost` or `http://127.0.0.1`, and the request comes from this computer or a private network address (inside Docker, your browser arrives through the Docker network). The address is the real connection address; headers such as `X-Forwarded-For` are never trusted. **Keep `DEV_LOGIN=false` everywhere else**, especially on a deployed site.
+
 ## Configuration (`.env`)
 
 Copy `.env.example` to `.env`. Never commit `.env`.
@@ -171,6 +191,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `DATABASE_URL` | How the app connects to PostgreSQL (`localhost` for local runs; Docker replaces it with `db`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth client created in the Google Cloud console |
 | `ALLOWED_EMAIL_DOMAINS` | Comma separated email domains allowed to sign in (default `etu.uae.ac.ma,gmail.com`) |
+| `DEV_LOGIN` | `true` enables the local demo login (see "Try the app without Google"). Default `false`; never true in production |
 | `APP_URL` | Address of the site. Used to build the OAuth callback URL, so it must match the redirect URI in Google Cloud (default `http://localhost:8000`) |
 | `UPLOAD_DIR` | Folder for uploaded images (default `uploads`) |
 

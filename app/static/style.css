@@ -391,3 +391,10 @@ button:hover {
   padding: 0.3rem 0.8rem;
   font-size: 0.9rem;
 }
+
+/* ---------- Dev login box on login.html (local development only) ---------- */
+
+.dev-login {
+  border: 2px dashed var(--accent);
+}
+

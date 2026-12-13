@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 import os
 
@@ -8,6 +9,7 @@ from fastapi.responses import RedirectResponse
 from .csrf import get_csrf_token
 from .db import get_db
 from .models import UserOut
+from .programmes import PROGRAMMES
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -247,6 +249,84 @@ def make_unique_username(conn, email):
     return username
 
 
+# ---------- Development login (OFF by default) ----------
+
+# The demo users the dev login can sign in as.
+DEV_USERNAMES = ["alice", "bob", "carol", "dave"]
+
+
+# True if the address is this computer (loopback) or a private network
+# address (10.x, 172.16-31.x, 192.168.x). Inside Docker, a browser on your
+# computer reaches the container through the Docker network, so its address
+# is a private one. A public address (like 8.8.8.8) is never accepted.
+def is_local_address(host):
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private
+
+
+# True only if the dev login may be used by THIS request. All four rules
+# must be true, so it can never work on a real (deployed) site:
+# 1. DEV_LOGIN is exactly "true" in the environment;
+# 2. APP_URL points to this computer (http://localhost... or http://127.0.0.1...),
+#    so an https site is never accepted;
+# 3. the request itself comes from this computer or a private network.
+# We use the real connection address (request.client), and never trust
+# headers like X-Forwarded-For, because anybody can write them.
+def dev_login_allowed(request: Request):
+    if os.environ.get("DEV_LOGIN") != "true":
+        return False
+    app_url = os.environ.get("APP_URL", "http://localhost:8000")
+    if not app_url.startswith(("http://localhost", "http://127.0.0.1")):
+        return False
+    if request.client is None or not is_local_address(request.client.host):
+        return False
+    return True
+
+
+# Find the demo user, or create it: fake email, no Google account,
+# a display name made from the username, and a programme from programmes.py.
+# We look it up by its fake email, so a real user who happens to be called
+# "alice" is never taken over.
+def find_or_create_dev_user(conn, username):
+    email = username + "@dev.local"
+    user = conn.execute(
+        "SELECT id, username FROM users WHERE email = %s", (email,)
+    ).fetchone()
+    if user is not None:
+        return user
+
+    programme = PROGRAMMES[DEV_USERNAMES.index(username) % len(PROGRAMMES)]["code"]
+    return conn.execute(
+        "INSERT INTO users (username, display_name, email, email_verified, programme) "
+        "VALUES (%s, %s, %s, true, %s) RETURNING id, username",
+        (make_unique_username(conn, email), username.title(), email, programme),
+    ).fetchone()
+
+
+# Log in as one of the demo users, then go to the home page.
+# When the dev login is not allowed, the route answers 404 as if it did
+# not exist.
+@router.get("/dev-login")
+def dev_login(request: Request, username: str = "", conn=Depends(get_db)):
+    if not dev_login_allowed(request):
+        raise HTTPException(status_code=404, detail="Not Found")
+    if username not in DEV_USERNAMES:
+        raise HTTPException(status_code=400, detail="Unknown demo user.")
+
+    user = find_or_create_dev_user(conn, username)
+    conn.commit()
+
+    # Same as the Google callback: a fresh session (so a fresh CSRF token),
+    # then we remember who is logged in.
+    request.session.clear()
+    request.session["user_id"] = user["id"]
+    logger.warning("DEV LOGIN used: %s (id %s)", user["username"], user["id"])
+    return RedirectResponse("/index.html", status_code=302)
+
+
 # ---------- Logout / current user / CSRF ----------
 
 
@@ -273,5 +353,10 @@ def csrf_token(request: Request):
 
 # Public settings the login page needs: which email domains are accepted.
 @router.get("/config")
-def config():
-    return {"allowed_domains": allowed_domains()}
+# dev_login tells the login page whether to show the demo buttons.
+def config(request: Request):
+    return {
+        "allowed_domains": allowed_domains(),
+        "dev_login": dev_login_allowed(request),
+        "dev_usernames": DEV_USERNAMES,
+    }

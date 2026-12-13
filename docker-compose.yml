@@ -31,6 +31,8 @@ services:
       # OAuth and login settings. env_file already passes .env, but these
       # lines show exactly what the web service needs.
       APP_URL: ${APP_URL:-http://localhost:8000}
+      # Local demo login: keep it false except on your own computer.
+      DEV_LOGIN: ${DEV_LOGIN:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-etu.uae.ac.ma,gmail.com}
