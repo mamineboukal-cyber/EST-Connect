@@ -55,6 +55,26 @@ function tagUrl(tagName) {
   return "index.html?tag=" + encodeURIComponent(tagName);
 }
 
+// Small badges for a post: its category and "Poll" when it has a poll.
+// They come after the title, so a student sees them before reading.
+function makeBadges(post) {
+  const line = document.createElement("p");
+  line.className = "badge-line";
+
+  const category = document.createElement("span");
+  category.className = "badge category-badge";
+  category.textContent = post.category_name;
+  line.append(category);
+
+  if (post.poll !== null) {
+    const poll = document.createElement("span");
+    poll.className = "badge poll-badge";
+    poll.textContent = "Poll";
+    line.append(poll);
+  }
+  return line;
+}
+
 // Build the list of tags of a post: small links that filter by that tag.
 function makeTagList(tags) {
   const list = document.createElement("p");
@@ -88,7 +108,14 @@ function makePostCard(post) {
   likes.className = "meta";
   likes.textContent = post.like_count + " like(s)";
 
-  card.append(title, makePostMeta(post), body, makeTagList(post.tags), likes);
+  card.append(
+    title,
+    makeBadges(post),
+    makePostMeta(post),
+    body,
+    makeTagList(post.tags),
+    likes
+  );
   return card;
 }
 

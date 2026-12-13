@@ -17,9 +17,6 @@ from fastapi.responses import JSONResponse
 # Methods that change data. GET only reads, so it is not checked.
 UNSAFE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
-# Routes used before the visitor has a session: no token needed.
-EXEMPT_PATHS = ("/api/auth/register", "/api/auth/login")
-
 
 # Return the CSRF token of this session, creating it the first time.
 def get_csrf_token(request: Request):
@@ -44,11 +41,7 @@ def has_valid_csrf_token(request: Request):
 # Middleware: check the token on every unsafe request to the API.
 async def check_csrf(request: Request, call_next):
     path = request.url.path
-    needs_check = (
-        path.startswith("/api/")
-        and request.method in UNSAFE_METHODS
-        and path not in EXEMPT_PATHS
-    )
+    needs_check = path.startswith("/api/") and request.method in UNSAFE_METHODS
     if needs_check and not has_valid_csrf_token(request):
         return JSONResponse(
             status_code=403,

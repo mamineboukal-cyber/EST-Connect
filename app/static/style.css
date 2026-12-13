@@ -33,6 +33,21 @@ a {
   color: var(--main);
 }
 
+/* A link that looks like the buttons (used for "Sign in with Google"). */
+.button {
+  display: inline-block;
+  padding: 0.55rem 1.2rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--main);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--main-dark);
+}
+
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
@@ -489,3 +504,12 @@ button:hover {
   padding: 1.4rem 1.8rem;
   font-size: 1.8rem;
 }
+
+/* ---------- Nav sign-up link ---------- */
+
+/* A smaller version of .button, used for "Sign up" in the nav bar. */
+.nav-signup {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
+

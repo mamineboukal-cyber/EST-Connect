@@ -2,9 +2,13 @@
 // ("let": after a new post is saved, we switch to edit mode, see below.)
 let postId = new URLSearchParams(window.location.search).get("id");
 
+// A poll can have at most 5 options (see models_content.py).
+const MAX_POLL_OPTIONS = 5;
+
 const titleInput = document.getElementById("title");
 const bodyInput = document.getElementById("body");
 const tagsInput = document.getElementById("tags");
+const categoryInput = document.getElementById("category");
 const imageInput = document.getElementById("image");
 const removeImageBox = document.getElementById("remove-image");
 
@@ -20,6 +24,56 @@ function readTags() {
   return tags;
 }
 
+// Fill the category dropdown from the API (app/categories.py).
+// The HTML already contains "Campus life" as a fallback.
+async function loadCategories() {
+  try {
+    const categories = await api("/categories");
+    categoryInput.replaceChildren();
+    for (const category of categories) {
+      const option = document.createElement("option");
+      option.value = category.code;
+      option.textContent = category.name;
+      categoryInput.append(option);
+    }
+    categoryInput.value = "campus";
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+// Add one empty input for a poll option (5 maximum).
+function addPollOptionInput() {
+  const box = document.getElementById("poll-options");
+  if (box.children.length >= MAX_POLL_OPTIONS) {
+    return;
+  }
+  const input = document.createElement("input");
+  input.className = "poll-option-input";
+  input.maxLength = 80;
+  input.placeholder = "Option " + (box.children.length + 1);
+  box.append(input);
+  updateAddOptionButton();
+}
+
+// Disable "Add an option" when there are already 5 inputs.
+function updateAddOptionButton() {
+  const count = document.getElementById("poll-options").children.length;
+  document.getElementById("add-option").disabled = count >= MAX_POLL_OPTIONS;
+}
+
+// Read the poll inputs. Empty inputs are ignored: the poll is optional.
+function readPollOptions() {
+  const options = [];
+  for (const input of document.querySelectorAll(".poll-option-input")) {
+    const text = input.value.trim();
+    if (text !== "") {
+      options.push(text);
+    }
+  }
+  return options;
+}
+
 // Prepare the page: only logged-in users may write.
 // In edit mode, load the post and pre-fill the fields (author only).
 async function start() {
@@ -29,11 +83,20 @@ async function start() {
     return;
   }
 
+  await loadCategories();
+
   if (postId === null) {
+    // A new poll starts with the minimum of two options.
+    addPollOptionInput();
+    addPollOptionInput();
     return;
   }
 
   document.getElementById("form-heading").textContent = "Edit post";
+
+  // A poll is only set when the post is created.
+  document.getElementById("poll-section").hidden = true;
+
   try {
     const post = await api("/posts/" + postId);
     if (post.author_id !== user.id) {
@@ -43,6 +106,7 @@ async function start() {
     titleInput.value = post.title;
     bodyInput.value = post.body;
     tagsInput.value = post.tags.join(", ");
+    categoryInput.value = post.category;
     showCurrentImage(post);
   } catch (error) {
     showError(error.message);
@@ -87,16 +151,22 @@ async function onFormSubmit(event) {
     path = "/posts/" + postId;
   }
 
+  const data = {
+    title: titleInput.value,
+    body: bodyInput.value,
+    tags: readTags(),
+    category: categoryInput.value,
+  };
+
+  // The poll is only sent when creating a post. Its inputs are optional:
+  // an empty list means "no poll" (PostIn turns it into null).
+  if (postId === null) {
+    data.poll_options = readPollOptions();
+  }
+
   let post;
   try {
-    post = await api(path, {
-      method: method,
-      body: {
-        title: titleInput.value,
-        body: bodyInput.value,
-        tags: readTags(),
-      },
-    });
+    post = await api(path, { method: method, body: data });
   } catch (error) {
     showError(error.message);
     return;
@@ -114,5 +184,8 @@ async function onFormSubmit(event) {
 }
 
 document.getElementById("post-form").addEventListener("submit", onFormSubmit);
+document
+  .getElementById("add-option")
+  .addEventListener("click", addPollOptionInput);
 
 start();

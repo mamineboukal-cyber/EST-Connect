@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Write · EST Connect</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_content.css">
 </head>
 <body>
   <nav class="nav">
@@ -25,6 +26,22 @@
 
       <label for="tags">Tags (separated by commas, 5 max)</label>
       <input id="tags" name="tags" placeholder="python, exams, stage">
+
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="campus">Campus life</option>
+      </select>
+
+      <!-- A poll can only be added when creating a post: form.js hides
+           this section in edit mode. -->
+      <fieldset id="poll-section" class="poll-builder">
+        <legend>Add a poll (optional)</legend>
+        <p class="meta">
+          2 to 5 options. A poll cannot be changed after the post is created.
+        </p>
+        <div id="poll-options"></div>
+        <button id="add-option" type="button">Add an option</button>
+      </fieldset>
 
       <label for="image">Image (optional: JPEG, PNG or WEBP, 2 MB max)</label>
       <img id="current-image" class="post-image" alt="Current image" hidden>

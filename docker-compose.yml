@@ -28,6 +28,12 @@ services:
     # container itself, so we point to the "db" service name instead.
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # OAuth and login settings. env_file already passes .env, but these
+      # lines show exactly what the web service needs.
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-etu.uae.ac.ma,gmail.com}
     ports:
       - "8000:8000"
     # Uploaded images are saved in /code/uploads (UPLOAD_DIR). A named volume

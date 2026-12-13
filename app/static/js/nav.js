@@ -1,5 +1,5 @@
 // Ask the API who is logged in.
-// Returns the user ({id, username}), or null if nobody is logged in.
+// Returns the user ({id, username, email, email_verified}), or null.
 async function getCurrentUser() {
   try {
     return await api("/auth/me");
@@ -36,35 +36,6 @@ async function logOut() {
   window.location.href = "index.html";
 }
 
-// Ask the API to send the verification email again, and show the answer.
-async function resendVerification(noticeText) {
-  try {
-    const data = await api("/auth/resend-verification", { method: "POST" });
-    noticeText.textContent = data.message;
-  } catch (error) {
-    noticeText.textContent = error.message;
-  }
-}
-
-// Show a notice under the nav bar when the user's email is not verified.
-function showVerifyNotice() {
-  const notice = document.createElement("div");
-  notice.className = "notice";
-
-  const noticeText = document.createElement("span");
-  noticeText.textContent =
-    "Your email is not verified yet: you can read, but not post, comment or like.";
-
-  const resendButton = document.createElement("button");
-  resendButton.textContent = "Resend verification email";
-  resendButton.addEventListener("click", function () {
-    resendVerification(noticeText);
-  });
-
-  notice.append(noticeText, resendButton);
-  document.querySelector(".nav").after(notice);
-}
-
 // Show the number of unread notifications on the bell link.
 // Also called by notifications.js after it marks them as read.
 function updateBell(count) {
@@ -94,14 +65,53 @@ async function addBell(navLinks) {
   }
 }
 
+// Show the number of unread messages next to the "Messages" link.
+// Also called by messages.js after it reads a chat.
+function updateMessagesBadge(count) {
+  const badge = document.getElementById("nav-messages-badge");
+  if (badge === null) {
+    return;
+  }
+  badge.textContent = count;
+  badge.hidden = count === 0;
+}
+
+// Add the "Messages" link with its unread badge, and load the count.
+async function addMessagesLink(navLinks) {
+  const link = makeLink("Messages", "messages.html");
+  link.id = "nav-messages";
+
+  const badge = document.createElement("span");
+  badge.id = "nav-messages-badge";
+  badge.className = "unread-badge";
+  badge.hidden = true;
+  link.append(badge);
+  navLinks.append(link);
+
+  try {
+    const data = await api("/messages/unread-count");
+    updateMessagesBadge(data.count);
+  } catch (error) {
+    // Not important enough to show an error: the link stays without a number.
+  }
+}
+
 // Fill the right side of the nav bar, depending on who is logged in.
 async function loadNav() {
   const navLinks = document.getElementById("nav-links");
+
+  // Every visitor (logged in or not) can browse the events page.
+  navLinks.append(makeLink("Events", "events.html"));
+
   const user = await getCurrentUser();
 
   if (user === null) {
-    navLinks.append(makeLink("Register", "register.html"));
     navLinks.append(makeLink("Log in", "login.html"));
+
+    // Sign up uses the same Google flow; this mode only changes the page text.
+    const signupLink = makeLink("Sign up", "login.html?mode=signup");
+    signupLink.className = "button nav-signup";
+    navLinks.append(signupLink);
     return;
   }
 
@@ -114,12 +124,9 @@ async function loadNav() {
 
   navLinks.append(name);
   navLinks.append(makeLink("New post", "form.html"));
+  await addMessagesLink(navLinks);
   await addBell(navLinks);
   navLinks.append(logoutButton);
-
-  if (!user.email_verified) {
-    showVerifyNotice();
-  }
 }
 
 loadNav();

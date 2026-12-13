@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New event · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_content.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <h1 id="form-heading">New event</h1>
+    <form id="event-form" class="card">
+      <label for="title">Title</label>
+      <input id="title" name="title" required maxlength="120">
+
+      <label for="description">Description (optional)</label>
+      <textarea id="description" name="description" rows="6" maxlength="2000"></textarea>
+
+      <label for="location">Location (optional)</label>
+      <input id="location" name="location" maxlength="120" placeholder="Amphi 2, EST Tétouan">
+
+      <label for="starts-at">Date and time</label>
+      <input id="starts-at" name="starts_at" type="datetime-local" required>
+
+      <button type="submit">Save</button>
+    </form>
+
+    <p><a href="events.html">Back to events</a></p>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/event-form.js"></script>
+</body>
+</html>

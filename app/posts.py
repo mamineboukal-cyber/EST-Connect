@@ -2,10 +2,12 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 
-from .auth import get_current_user, require_user, require_verified_user
+from .auth import get_current_user, require_user
+from .categories import category_name, is_valid_category
 from .db import get_db
 from .models import CommentIn, CommentOut, PostIn, PostOut
 from .notifications import notify
+from .polls import get_poll, save_poll_options
 from .tags import save_post_tags
 from .uploads import delete_upload, save_post_image, upload_url
 
@@ -54,8 +56,12 @@ def search_pattern(text):
 # Each filter is optional: "%(author)s::text IS NULL OR ..." means
 # "if no author was given, this line lets every post through".
 # (The ::text / ::integer casts tell PostgreSQL the type of an empty value.)
+#
+# "{order}" is replaced by one of the ORDER BY texts in SORT_ORDERS below.
+# The text comes from our own dict, never from the URL, so it is safe.
 POSTS_QUERY = """
     SELECT p.id, p.title, p.body, p.created_at, p.author_id, p.image_path,
+           p.category,
            u.username AS author,
            u.programme AS author_programme,
            u.avatar_path AS author_avatar_path,
@@ -64,6 +70,13 @@ POSTS_QUERY = """
                SELECT 1 FROM likes l
                WHERE l.post_id = p.id AND l.user_id = %(me)s
            ) AS liked_by_me,
+           (SELECT COUNT(*) FROM likes l
+            WHERE l.post_id = p.id
+              AND l.created_at >= now() - interval '7 days')
+           + 2 * (SELECT COUNT(*) FROM comments c
+                  WHERE c.post_id = p.id
+                    AND c.created_at >= now() - interval '7 days')
+           AS trending_score,
            ARRAY(
                SELECT t.name FROM post_tags pt
                JOIN tags t ON t.id = pt.tag_id
@@ -75,6 +88,7 @@ POSTS_QUERY = """
     WHERE (%(post_id)s::integer IS NULL OR p.id = %(post_id)s)
       AND (%(programme)s::text IS NULL OR u.programme = %(programme)s)
       AND (%(author)s::text IS NULL OR u.username = %(author)s)
+      AND (%(category)s::text IS NULL OR p.category = %(category)s)
       AND (%(pattern)s::text IS NULL
            OR p.title ILIKE %(pattern)s
            OR p.body ILIKE %(pattern)s)
@@ -83,9 +97,21 @@ POSTS_QUERY = """
                JOIN tags t ON t.id = pt.tag_id
                WHERE pt.post_id = p.id AND t.name = %(tag)s
            ))
-    ORDER BY p.created_at DESC, p.id DESC
+    ORDER BY {order}
     LIMIT %(limit)s OFFSET %(offset)s
 """
+
+
+# The three ways to sort the list of posts:
+# latest   = newest first (the default);
+# popular  = the most likes first;
+# trending = likes plus 2 x comments of the last 7 days, then newest first.
+# "like_count" and "trending_score" are the names of columns computed above.
+SORT_ORDERS = {
+    "latest": "p.created_at DESC, p.id DESC",
+    "popular": "like_count DESC, p.created_at DESC, p.id DESC",
+    "trending": "trending_score DESC, p.created_at DESC, p.id DESC",
+}
 
 
 # Run POSTS_QUERY with the given filters and return the list of posts.
@@ -95,8 +121,10 @@ def fetch_posts(
     post_id=None,
     programme=None,
     author=None,
+    category=None,
     q=None,
     tag=None,
+    sort="latest",
     limit=1,
     offset=0,
 ):
@@ -105,17 +133,22 @@ def fetch_posts(
         "post_id": post_id,
         "programme": programme,
         "author": author,
+        "category": category,
         "pattern": search_pattern(q),
         "tag": tag,
         "limit": limit,
         "offset": offset,
     }
-    posts = conn.execute(POSTS_QUERY, params).fetchall()
+    # .format only replaces {order}; the %(...)s placeholders stay for psycopg.
+    query = POSTS_QUERY.format(order=SORT_ORDERS[sort])
+    posts = conn.execute(query, params).fetchall()
 
     # The database stores file names; the browser needs addresses.
     for post in posts:
         post["image_url"] = upload_url(post["image_path"])
         post["author_avatar_url"] = upload_url(post["author_avatar_path"])
+        post["category_name"] = category_name(post["category"])
+        post["poll"] = get_poll(conn, post["id"], user)
     return posts
 
 
@@ -167,7 +200,8 @@ def count_likes(conn, post_id):
 
 # List posts, newest first, PAGE_SIZE per page.
 # Optional filters, which can be combined: ?programme=GI (author's
-# programme), ?author=username, ?q=text (search), ?tag=python.
+# programme), ?author=username, ?q=text (search), ?tag=python,
+# ?category=projects. ?sort=latest|popular|trending changes the order.
 # We ask for one extra post: if it comes back, there is a next page.
 # The filters are in the SQL query itself, so has_next stays correct.
 @router.get("")
@@ -175,20 +209,31 @@ def list_posts(
     page: int = Query(default=1, ge=1),
     programme: str | None = Query(default=None, max_length=10),
     author: str | None = Query(default=None, max_length=40),
+    category: str | None = Query(default=None, max_length=30),
     q: str | None = Query(default=None, max_length=100),
     tag: str | None = Query(default=None, max_length=30),
+    sort: str = Query(default="latest", max_length=10),
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
     if tag is not None:
         tag = tag.strip().lower()
+    category = empty_to_none(category)
+    if category is not None and not is_valid_category(category):
+        raise HTTPException(status_code=422, detail="Unknown category.")
+    # An empty "?sort=" (for example from the search form) means latest.
+    sort = empty_to_none(sort) or "latest"
+    if sort not in SORT_ORDERS:
+        raise HTTPException(status_code=422, detail="Unknown sort.")
     rows = fetch_posts(
         conn,
         user,
         programme=empty_to_none(programme),
         author=empty_to_none(author),
+        category=category,
         q=q,
         tag=empty_to_none(tag),
+        sort=sort,
         limit=PAGE_SIZE + 1,
         offset=(page - 1) * PAGE_SIZE,
     )
@@ -204,23 +249,27 @@ def get_post(post_id: int, user=Depends(get_current_user), conn=Depends(get_db))
     return load_post(conn, post_id, user)
 
 
-# Create a post for the logged-in user (email must be verified).
+# Create a post for the logged-in user.
+# A poll can only be added here, when the post is created.
 @router.post("", status_code=201, response_model=PostOut)
 def create_post(
-    data: PostIn, user=Depends(require_verified_user), conn=Depends(get_db)
+    data: PostIn, user=Depends(require_user), conn=Depends(get_db)
 ):
     row = conn.execute(
-        "INSERT INTO posts (author_id, title, body) VALUES (%s, %s, %s) "
-        "RETURNING id",
-        (user["id"], data.title, data.body),
+        "INSERT INTO posts (author_id, title, body, category) "
+        "VALUES (%s, %s, %s, %s) RETURNING id",
+        (user["id"], data.title, data.body, data.category),
     ).fetchone()
     save_post_tags(conn, row["id"], data.tags)
+    if data.poll_options is not None:
+        save_poll_options(conn, row["id"], data.poll_options)
     conn.commit()
     logger.info("Post %s created by user %s", row["id"], user["id"])
     return load_post(conn, row["id"], user)
 
 
 # Edit a post. Only its author may do it.
+# The category can change; a poll cannot (it is only set at creation).
 @router.put("/{post_id}", response_model=PostOut)
 def update_post(
     post_id: int, data: PostIn, user=Depends(require_user), conn=Depends(get_db)
@@ -228,8 +277,8 @@ def update_post(
     post = load_post(conn, post_id, user)
     check_owner(post, user)
     conn.execute(
-        "UPDATE posts SET title = %s, body = %s WHERE id = %s",
-        (data.title, data.body, post_id),
+        "UPDATE posts SET title = %s, body = %s, category = %s WHERE id = %s",
+        (data.title, data.body, data.category, post_id),
     )
     save_post_tags(conn, post_id, data.tags)
     conn.commit()
@@ -279,11 +328,11 @@ def remove_post_image(post_id: int, user=Depends(require_user), conn=Depends(get
 # ---------- Likes ----------
 
 
-# Like a post (email must be verified).
+# Like a post.
 # "ON CONFLICT DO NOTHING" means liking twice is not an error.
 @router.post("/{post_id}/like")
 def like_post(
-    post_id: int, user=Depends(require_verified_user), conn=Depends(get_db)
+    post_id: int, user=Depends(require_user), conn=Depends(get_db)
 ):
     post = load_post(conn, post_id, user)
     conn.execute(
@@ -329,12 +378,12 @@ def list_comments(post_id: int, conn=Depends(get_db)):
     return rows
 
 
-# Add a comment to a post, as the logged-in user (email must be verified).
+# Add a comment to a post, as the logged-in user.
 @router.post("/{post_id}/comments", status_code=201, response_model=CommentOut)
 def create_comment(
     post_id: int,
     data: CommentIn,
-    user=Depends(require_verified_user),
+    user=Depends(require_user),
     conn=Depends(get_db),
 ):
     post = load_post(conn, post_id, user)

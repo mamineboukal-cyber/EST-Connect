@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Post · EST Connect</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_content.css">
 </head>
 <body>
   <nav class="nav">
@@ -17,10 +18,14 @@
 
     <article id="post" class="card" hidden>
       <h1 id="post-title"></h1>
+      <p id="post-badges" class="badge-line"></p>
       <p id="post-meta" class="meta"></p>
       <img id="post-image" class="post-image" alt="Image of the post" hidden>
       <div id="post-body" class="post-body"></div>
       <p id="post-tags"></p>
+
+      <!-- The poll, filled in by post.js (hidden when there is no poll). -->
+      <div id="poll" class="poll" hidden></div>
 
       <p class="actions">
         <span id="like-count" class="meta"></span>

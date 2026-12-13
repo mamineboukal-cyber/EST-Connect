@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Events · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_content.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <h1>Events</h1>
+    <div id="event-tabs" class="sort-tabs"></div>
+    <p><a id="new-event" class="button" href="event-form.html" hidden>New event</a></p>
+
+    <p id="empty" class="meta" hidden>No events here yet.</p>
+    <div id="event-list"></div>
+
+    <div class="pager">
+      <a id="newer" hidden>&larr; Newer</a>
+      <a id="older" hidden>Older &rarr;</a>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/events.js"></script>
+</body>
+</html>
