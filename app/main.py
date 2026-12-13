@@ -7,7 +7,9 @@ from starlette.middleware.sessions import SessionMiddleware
 from .auth import router as auth_router
 from .csrf import check_csrf
 from .errors import register_error_handlers
+from .follows import router as follows_router
 from .logging_config import log_requests, setup_logging
+from .messages import router as messages_router
 from .notifications import router as notifications_router
 from .posts import comments_router
 from .posts import router as posts_router
@@ -46,6 +48,10 @@ app.include_router(auth_router)
 app.include_router(posts_router)
 app.include_router(comments_router)
 app.include_router(users_router)
+# follows.py also uses /api/users/..., but only with /{username}/follow(ers|ing),
+# which the single-segment /{username} route of users.py does not match.
+app.include_router(follows_router)
+app.include_router(messages_router)
 app.include_router(programmes_router)
 app.include_router(tags_router)
 app.include_router(notifications_router)

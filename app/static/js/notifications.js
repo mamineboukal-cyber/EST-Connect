@@ -1,5 +1,9 @@
 // The sentence of a notification, for example: amine liked your post "Exams".
 function notificationText(notification) {
+  // A follow has no post.
+  if (notification.type === "follow") {
+    return notification.actor + " started following you";
+  }
   let action = "commented on your post";
   if (notification.type === "like") {
     action = "liked your post";
@@ -16,7 +20,12 @@ function makeNotificationItem(notification) {
   if (!notification.is_read) {
     link.classList.add("unread");
   }
-  link.href = "post.html?id=" + notification.post_id;
+  if (notification.type === "follow") {
+    // A follow opens the profile of the new follower.
+    link.href = profileUrl(notification.actor);
+  } else {
+    link.href = "post.html?id=" + notification.post_id;
+  }
 
   const text = document.createElement("span");
   text.textContent = notificationText(notification);

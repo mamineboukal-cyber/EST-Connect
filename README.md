@@ -10,6 +10,8 @@ EST Connect is a small blog for the students of **EST Tétouan**. Students sign 
 - **Profiles**: display name, bio, programme (filière), avatar, and the user's posts. You can filter posts by programme.
 - **Search and tags**: search in titles and bodies, filter by tag, and see the popular tags. Filters and pagination work together and stay in the URL, so you can share a filtered page.
 - **Notifications**: you are notified when someone likes or comments on your post (🔔 in the nav bar).
+- **Follow system**: follow / unfollow other students, see follower and following counts and lists on their profile, and get a notification when someone follows you.
+- **Private messages**: one-to-one chats on `messages.html` (conversation list, chat, unread badge in the nav bar). The page asks for news every 5 seconds (no websockets); a sender can write at most 20 messages per minute.
 - **Pagination**: 5 posts per page, with Newer / Older links.
 - **Security**:
   - CSRF token on every request that changes data.
@@ -121,6 +123,21 @@ Old password-only accounts without an email cannot log in any more; they are tre
 | GET    | `/api/notifications`                    | Logged in       | 200 |
 | GET    | `/api/notifications/unread-count`       | Logged in       | 200 |
 | POST   | `/api/notifications/read`               | Logged in       | 204 |
+
+### Social routes (follows and messages)
+
+The tables are in `app/schema_social.sql`. `init_db` runs `schema.sql`, then every `schema_*.sql` file in alphabetical order. `GET /api/users/{username}` also returns `follower_count`, `following_count` and `followed_by_me`.
+
+| Method | Path                                    | Who             | Success |
+|--------|-----------------------------------------|-----------------|---------|
+| POST   | `/api/users/{username}/follow`          | Logged in (400 on yourself, 404 unknown user) | 200 |
+| DELETE | `/api/users/{username}/follow`          | Logged in       | 200 |
+| GET    | `/api/users/{username}/followers?page=` | Anyone          | 200 |
+| GET    | `/api/users/{username}/following?page=` | Anyone          | 200 |
+| GET    | `/api/messages/conversations`           | Logged in       | 200 |
+| GET    | `/api/messages/with/{username}?before_id=` | Logged in (latest 30 messages, marks them read) | 200 |
+| POST   | `/api/messages/with/{username}`         | Logged in (body max 2000; 400 yourself, 404 unknown, 429 over 20 per minute) | 201 |
+| GET    | `/api/messages/unread-count`            | Logged in       | 200 |
 
 FastAPI also generates interactive docs at http://localhost:8000/docs.
 

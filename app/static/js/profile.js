@@ -62,6 +62,7 @@ async function start() {
     document.title = profile.username + " · EST Connect";
     await showProfile(profile);
     await showEditLink(profile);
+    await showSocial(profile);
     await loadUserPosts();
   } catch (error) {
     showError(error.message);

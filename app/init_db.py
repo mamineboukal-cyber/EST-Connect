@@ -6,12 +6,21 @@ import os
 
 load_dotenv()
 
-SCHEMA = Path(__file__).parent / "schema.sql"
+APP_DIR = Path(__file__).parent
+
+
+# schema.sql first (the base tables), then every schema_*.sql file in
+# alphabetical order (for example schema_social.sql).
+def schema_files():
+    files = [APP_DIR / "schema.sql"]
+    files.extend(sorted(APP_DIR.glob("schema_*.sql")))
+    return files
 
 
 def init_db():
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-        conn.execute(SCHEMA.read_text(encoding="utf-8"))
+        for schema in schema_files():
+            conn.execute(schema.read_text(encoding="utf-8"))
     print("Database initialised.")
 
 

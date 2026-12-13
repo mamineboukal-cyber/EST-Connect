@@ -131,8 +131,8 @@ class ProfileOut(BaseModel):
 class NotificationOut(BaseModel):
     id: int
     type: str
-    post_id: int
-    post_title: str
+    post_id: int | None  # None for a "follow" notification
+    post_title: str | None
     actor: str
     is_read: bool
     created_at: datetime

@@ -65,6 +65,37 @@ async function addBell(navLinks) {
   }
 }
 
+// Show the number of unread messages next to the "Messages" link.
+// Also called by messages.js after it reads a chat.
+function updateMessagesBadge(count) {
+  const badge = document.getElementById("nav-messages-badge");
+  if (badge === null) {
+    return;
+  }
+  badge.textContent = count;
+  badge.hidden = count === 0;
+}
+
+// Add the "Messages" link with its unread badge, and load the count.
+async function addMessagesLink(navLinks) {
+  const link = makeLink("Messages", "messages.html");
+  link.id = "nav-messages";
+
+  const badge = document.createElement("span");
+  badge.id = "nav-messages-badge";
+  badge.className = "unread-badge";
+  badge.hidden = true;
+  link.append(badge);
+  navLinks.append(link);
+
+  try {
+    const data = await api("/messages/unread-count");
+    updateMessagesBadge(data.count);
+  } catch (error) {
+    // Not important enough to show an error: the link stays without a number.
+  }
+}
+
 // Fill the right side of the nav bar, depending on who is logged in.
 async function loadNav() {
   const navLinks = document.getElementById("nav-links");
@@ -89,6 +120,7 @@ async function loadNav() {
 
   navLinks.append(name);
   navLinks.append(makeLink("New post", "form.html"));
+  await addMessagesLink(navLinks);
   await addBell(navLinks);
   navLinks.append(logoutButton);
 }

@@ -2,9 +2,10 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 
-from .auth import require_user
+from .auth import get_current_user, require_user
 from .db import get_db
 from .models import ProfileIn, ProfileOut
+from .models_social import SocialProfileOut
 from .uploads import delete_upload, save_avatar, upload_url
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -65,6 +66,34 @@ def upload_my_avatar(file: UploadFile, user=Depends(require_user), conn=Depends(
 
 
 # Public profile of any user (no login needed).
-@router.get("/{username}", response_model=ProfileOut)
-def get_profile(username: str, conn=Depends(get_db)):
-    return load_profile(conn, username)
+# It also returns the follower / following counts, and whether I follow them.
+@router.get("/{username}", response_model=SocialProfileOut)
+def get_profile(username: str, user=Depends(get_current_user), conn=Depends(get_db)):
+    profile = load_profile(conn, username)
+    counts = conn.execute(
+        """
+        SELECT
+          (SELECT COUNT(*) FROM follows f
+           JOIN users u ON u.id = f.followed_id
+           WHERE u.username = %s) AS follower_count,
+          (SELECT COUNT(*) FROM follows f
+           JOIN users u ON u.id = f.follower_id
+           WHERE u.username = %s) AS following_count
+        """,
+        (username, username),
+    ).fetchone()
+    profile["follower_count"] = counts["follower_count"]
+    profile["following_count"] = counts["following_count"]
+
+    # A visitor who is not logged in follows nobody.
+    profile["followed_by_me"] = False
+    if user is not None:
+        row = conn.execute(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM follows f JOIN users u ON u.id = f.followed_id"
+            "  WHERE f.follower_id = %s AND u.username = %s"
+            ") AS found",
+            (user["id"], username),
+        ).fetchone()
+        profile["followed_by_me"] = row["found"]
+    return profile
