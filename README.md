@@ -13,6 +13,8 @@ EST Connect is a small blog for the students of **EST Tétouan**. Students sign 
 - **Categories and sorting**: every post has one category (announcements, internships, projects, resources, questions, campus; the list is in `app/categories.py`). The home page has category chips and Latest / Trending / Popular tabs, kept in the URL. Trending = likes + 2 x comments of the last 7 days.
 - **Polls**: when creating a post you can add a poll with 2 to 5 options. Each user has one vote per poll; voting again replaces it. Results are shown as bars.
 - **Events**: students create events (title, place, date), everyone can browse upcoming and past events, and logged-in users can say they are going (RSVP).
+- **Follow system**: follow / unfollow other students, see follower and following counts and lists on their profile, and get a notification when someone follows you.
+- **Private messages**: one-to-one chats on `messages.html` (conversation list, chat, unread badge in the nav bar). The page asks for news every 5 seconds (no websockets); a sender can write at most 20 messages per minute.
 - **Pagination**: 5 posts per page, with Newer / Older links.
 - **Security**:
   - CSRF token on every request that changes data.
@@ -140,6 +142,21 @@ The tables are in `app/schema_content.sql`. `init_db` runs `schema.sql`, then ev
 | DELETE | `/api/events/{id}`                      | Creator         | 204 |
 | POST   | `/api/events/{id}/rsvp`                 | Logged in       | 200 |
 | DELETE | `/api/events/{id}/rsvp`                 | Logged in       | 200 |
+
+### Social routes (follows and messages)
+
+The tables are in `app/schema_social.sql`. `init_db` runs `schema.sql`, then every `schema_*.sql` file in alphabetical order. `GET /api/users/{username}` also returns `follower_count`, `following_count` and `followed_by_me`.
+
+| Method | Path                                    | Who             | Success |
+|--------|-----------------------------------------|-----------------|---------|
+| POST   | `/api/users/{username}/follow`          | Logged in (400 on yourself, 404 unknown user) | 200 |
+| DELETE | `/api/users/{username}/follow`          | Logged in       | 200 |
+| GET    | `/api/users/{username}/followers?page=` | Anyone          | 200 |
+| GET    | `/api/users/{username}/following?page=` | Anyone          | 200 |
+| GET    | `/api/messages/conversations`           | Logged in       | 200 |
+| GET    | `/api/messages/with/{username}?before_id=` | Logged in (latest 30 messages, marks them read) | 200 |
+| POST   | `/api/messages/with/{username}`         | Logged in (body max 2000; 400 yourself, 404 unknown, 429 over 20 per minute) | 201 |
+| GET    | `/api/messages/unread-count`            | Logged in       | 200 |
 
 FastAPI also generates interactive docs at http://localhost:8000/docs.
 

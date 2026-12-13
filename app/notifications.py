@@ -6,6 +6,9 @@ from .models import NotificationOut
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
+# LEFT JOIN: a "follow" notification has no post (post_id and post_title
+# are NULL), so it must not disappear from the list.
+
 # How many notifications we show at most.
 MAX_NOTIFICATIONS = 30
 
@@ -49,7 +52,7 @@ def list_notifications(user=Depends(require_user), conn=Depends(get_db)):
                p.title AS post_title
         FROM notifications n
         JOIN users a ON a.id = n.actor_id
-        JOIN posts p ON p.id = n.post_id
+        LEFT JOIN posts p ON p.id = n.post_id
         WHERE n.user_id = %s
         ORDER BY n.created_at DESC, n.id DESC
         LIMIT %s

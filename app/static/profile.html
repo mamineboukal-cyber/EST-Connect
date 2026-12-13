@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Profile · EST Connect</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_social.css">
 </head>
 <body>
   <nav class="nav">
@@ -26,7 +27,21 @@
       <p id="profile-programme"></p>
       <p id="profile-bio" class="post-body"></p>
       <p id="profile-stats" class="meta"></p>
+      <p id="follow-counts" class="follow-counts" hidden>
+        <button id="followers-button" type="button"></button>
+        <button id="following-button" type="button"></button>
+      </p>
+      <div id="profile-actions" class="profile-actions" hidden>
+        <button id="follow-button" type="button">Follow</button>
+        <a id="message-link" class="button">Message</a>
+      </div>
       <a id="edit-profile" href="profile-edit.html" hidden>Edit my profile</a>
+    </section>
+
+    <section id="user-list-box" class="card" hidden>
+      <h2 id="user-list-title"></h2>
+      <ul id="user-list" class="user-list"></ul>
+      <button id="user-list-more" type="button" hidden>Load more</button>
     </section>
 
     <h2 id="posts-heading" hidden>Posts</h2>
@@ -43,6 +58,7 @@
   <script src="js/nav.js"></script>
   <script src="js/programmes.js"></script>
   <script src="js/cards.js"></script>
+  <script src="js/profile-social.js"></script>
   <script src="js/profile.js"></script>
 </body>
 </html>

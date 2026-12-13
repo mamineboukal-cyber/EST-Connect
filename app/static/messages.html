@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messages · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_social.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container container-wide">
+    <p id="error" class="error" hidden></p>
+
+    <h1>Messages</h1>
+    <div class="messages-layout">
+      <!-- Left: one line per person I talked with. -->
+      <section class="card">
+        <h2>Conversations</h2>
+        <p id="no-conversations" class="meta" hidden>No conversation yet.</p>
+        <ul id="conversation-list" class="conversation-list"></ul>
+      </section>
+
+      <!-- Right: the open chat. -->
+      <section class="card chat">
+        <p id="no-chat" class="meta">Choose a conversation, or open a profile and click Message.</p>
+
+        <div id="chat" hidden>
+          <div class="chat-header">
+            <img id="chat-avatar" class="avatar" alt="">
+            <h2 id="chat-name"></h2>
+          </div>
+          <button id="older-button" type="button" hidden>Load older messages</button>
+          <div id="chat-messages" class="chat-messages"></div>
+          <form id="chat-form" class="chat-form">
+            <textarea id="chat-input" maxlength="2000" placeholder="Write a message" required></textarea>
+            <button type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/messages.js"></script>
+</body>
+</html>
