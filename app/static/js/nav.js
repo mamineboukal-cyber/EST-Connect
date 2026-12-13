@@ -72,6 +72,11 @@ async function loadNav() {
 
   if (user === null) {
     navLinks.append(makeLink("Log in", "login.html"));
+
+    // Sign up uses the same Google flow; this mode only changes the page text.
+    const signupLink = makeLink("Sign up", "login.html?mode=signup");
+    signupLink.className = "button nav-signup";
+    navLinks.append(signupLink);
     return;
   }
 

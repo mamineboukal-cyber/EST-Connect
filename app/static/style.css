@@ -382,3 +382,12 @@ button:hover {
 #older {
   margin-left: auto;
 }
+
+
+/* ---------- Nav sign-up link ---------- */
+
+/* A smaller version of .button, used for "Sign up" in the nav bar. */
+.nav-signup {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
