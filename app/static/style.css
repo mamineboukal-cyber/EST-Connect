@@ -430,29 +430,6 @@ button:hover {
   max-width: 46rem;
 }
 
-/* The big green banner is only for the home page (<main class="container home">).
-   Other pages keep the plain title with the yellow bar defined above. */
-.home > h1 {
-  padding: 2.5rem 2rem;
-  border-radius: 24px;
-  background: linear-gradient(120deg, #0f4c2f, #1b6b43, #2f8f5b);
-  color: #fff;
-  font-size: 2.4rem;
-  box-shadow: 0 16px 34px rgba(15, 76, 47, 0.35);
-}
-
-.home > h1::after {
-  content: "The student blog of EST Tétouan";
-  width: auto;
-  height: auto;
-  margin-top: 0.5rem;
-  background: none;
-  font-size: 1rem;
-  font-weight: normal;
-  letter-spacing: 0;
-  opacity: 0.9;
-}
-
 #post-list .card {
   border-top: 6px solid var(--main);
 }
@@ -492,21 +469,6 @@ button:hover {
   background: url("img/EST_logo.jpeg") left center / contain no-repeat;
   font-size: 0;
 }
-/* ---------- Home page logo ---------- */
-
-.hero-logo {
-  display: block;
-  width: 260px;
-  max-width: 80%;
-  height: auto;
-  margin: 0 auto 1.2rem;
-}
-
-.home > h1 {
-  padding: 1.4rem 1.8rem;
-  font-size: 1.8rem;
-}
-
 /* ---------- Nav sign-up link ---------- */
 
 /* A smaller version of .button, used for "Sign up" in the nav bar. */

@@ -6,6 +6,7 @@
   <title>Home · EST Connect</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="css/extra_content.css">
+  <link rel="stylesheet" href="css/extra_images.css">
 </head>
 <body>
   <nav class="nav">
@@ -13,11 +14,22 @@
     <span id="nav-links" class="nav-links"></span>
   </nav>
 
-  <main class="container home">
-    <p id="error" class="error" hidden></p>
-    <img class="hero-logo" src="img/logo-green.png" alt="EST Connect logo" width="260">
+  <!-- The only banner of the site: the school photo with the site title. -->
+  <header class="campus-hero">
+    <img src="img/est-campus.jpg" width="1498" height="739" loading="eager"
+         alt="The white main building of EST Tétouan with its green details, seen from the entrance path">
+    <div class="campus-hero-overlay">
+      <div class="campus-hero-text">
+        <h1>EST Connect</h1>
+        <p>The student community of EST Tétouan</p>
+      </div>
+    </div>
+  </header>
 
-    <h1>Posts</h1>
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <h2 class="section-title">Posts</h2>
 
     <!-- Category chips and sort tabs: the page scripts fill them. -->
     <div id="category-chips" class="chips"></div>
