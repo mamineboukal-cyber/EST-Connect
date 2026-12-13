@@ -36,6 +36,8 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ["SECRET_KEY"],
     same_site="lax",
+    # Local development uses plain HTTP. When the site is deployed with
+    # HTTPS, this must be True so the cookie is only sent over HTTPS.
     https_only=False,
 )
 app.add_middleware(BaseHTTPMiddleware, dispatch=log_requests)

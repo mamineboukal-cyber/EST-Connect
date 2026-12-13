@@ -30,6 +30,21 @@ a {
   color: var(--main);
 }
 
+/* A link that looks like the buttons (used for "Sign in with Google"). */
+.button {
+  display: inline-block;
+  padding: 0.55rem 1.2rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--main);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--main-dark);
+}
+
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,

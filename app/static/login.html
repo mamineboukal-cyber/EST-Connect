@@ -15,16 +15,23 @@
   <main class="container">
     <p id="error" class="error" hidden></p>
 
-    <h1>Log in</h1>
-    <form id="login-form" class="card">
-      <label for="username">Username</label>
-      <input id="username" name="username" required maxlength="40">
+    <div class="card">
+      <h1>Log in</h1>
+      <p>
+        Use the Google account of your school email. Accepted email domains:
+        <strong id="allowed-domains">loading...</strong>
+      </p>
 
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" required>
+      <!-- A normal link: the server starts the Google login and redirects. -->
+      <p>
+        <a class="button" href="/api/auth/google/login">Sign in with Google</a>
+      </p>
 
-      <button type="submit">Log in</button>
-    </form>
+      <p class="meta">
+        Google verifies your email address and sends us only your name and
+        email. EST Connect never sees your Google password.
+      </p>
+    </div>
   </main>
 
   <script src="js/api.js"></script>

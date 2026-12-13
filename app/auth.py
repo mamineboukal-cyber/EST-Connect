@@ -1,32 +1,74 @@
 import logging
+import os
 
-import bcrypt
-import psycopg
+from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import RedirectResponse
 
 from .csrf import get_csrf_token
 from .db import get_db
-from .rate_limit import (
-    clear_failed_logins,
-    delete_old_attempts,
-    record_failed_login,
-    too_many_failed_logins,
-)
-from .models import LoginIn, RegisterIn, UserOut
-from .verification import (
-    allowed_email_domain,
-    create_verification_token,
-    email_sent_recently,
-    find_user_for_token,
-    is_allowed_email,
-    mark_email_verified,
-    result_page,
-    send_verification_email,
-)
+from .models import UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
+
+# The email domains that may sign in. The env variable is a comma separated
+# list; the default lets the school and Gmail accounts in.
+DEFAULT_ALLOWED_DOMAINS = "etu.uae.ac.ma,gmail.com"
+
+# Characters allowed in a generated username. We keep it simple: lowercase
+# ASCII letters and digits only.
+USERNAME_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
+MAX_USERNAME_LENGTH = 40
+
+
+# Read ALLOWED_EMAIL_DOMAINS and return a clean list of lowercase domains.
+def allowed_domains():
+    raw = os.environ.get("ALLOWED_EMAIL_DOMAINS", DEFAULT_ALLOWED_DOMAINS)
+    domains = []
+    for part in raw.split(","):
+        domain = part.strip().lower()
+        if domain != "":
+            domains.append(domain)
+    return domains
+
+
+# The address Google sends the browser back to. It must be built from APP_URL,
+# never from the request's Host header, so an attacker cannot change it.
+def google_callback_url():
+    app_url = os.environ.get("APP_URL", "http://localhost:8000").rstrip("/")
+    return app_url + "/api/auth/google/callback"
+
+
+# Google login needs a client id and a client secret. When they are missing,
+# the app still starts; only the login route answers 503.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+
+
+# True when both Google settings are present.
+def google_is_configured():
+    return GOOGLE_CLIENT_ID != "" and GOOGLE_CLIENT_SECRET != ""
+
+
+# Authlib does the OAuth 2.0 and OpenID Connect work for us: it builds the
+# Google URL, stores the "state" in the session, and exchanges the code.
+oauth = OAuth()
+if google_is_configured():
+    oauth.register(
+        name="google",
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        server_metadata_url=(
+            "https://accounts.google.com/.well-known/openid-configuration"
+        ),
+        client_kwargs={"scope": "openid email profile"},
+    )
+else:
+    logger.warning(
+        "Google login is not configured: set GOOGLE_CLIENT_ID and "
+        "GOOGLE_CLIENT_SECRET in the environment."
+    )
 
 
 # ---------- Dependencies (used by the other routers too) ----------
@@ -53,150 +95,159 @@ def require_user(user=Depends(get_current_user)):
     return user
 
 
-# Dependency: a logged-in user whose email is verified (403 if not).
-# Used to create posts, comments and likes.
-def require_verified_user(user=Depends(require_user)):
-    if not user["email_verified"]:
-        raise HTTPException(status_code=403, detail="Verify your email first.")
-    return user
+# ---------- Google login ----------
 
 
-# ---------- Register ----------
-
-
-# Create an account. Only school emails are accepted. The account starts
-# "not verified" and we email a link to verify it.
-@router.post("/register", status_code=201, response_model=UserOut)
-def register(data: RegisterIn, conn=Depends(get_db)):
-    username = data.username.strip()
-    if not username:
-        raise HTTPException(status_code=422, detail="Username is required.")
-    if not is_allowed_email(data.email):
-        raise HTTPException(
-            status_code=400,
-            detail="Use your school email address (ending with @"
-            + allowed_email_domain()
-            + ").",
+# Step 1: send the browser to Google. Authlib saves a random "state" in the
+# session; the callback checks it, which protects against forged login replies.
+@router.get("/google/login")
+async def google_login(request: Request):
+    if not google_is_configured():
+        logger.error(
+            "Google login is not configured: set GOOGLE_CLIENT_ID and "
+            "GOOGLE_CLIENT_SECRET in the environment."
         )
+        raise HTTPException(status_code=503, detail="Google login is not configured")
 
-    hashed = bcrypt.hashpw(data.password.encode(), bcrypt.gensalt()).decode()
     try:
-        user = conn.execute(
-            "INSERT INTO users (username, email, password_hash, email_verified) "
-            "VALUES (%s, %s, %s, false) "
-            "RETURNING id, username, email, email_verified",
-            (username, data.email, hashed),
-        ).fetchone()
-        token = create_verification_token(conn, user["id"])
-        conn.commit()
-    except psycopg.errors.UniqueViolation as error:
-        # The database refuses a username or an email that already exists.
-        if error.diag.constraint_name == "users_email_key":
-            detail = "This email is already registered."
-        else:
-            detail = f"User {username} is already registered."
-        raise HTTPException(status_code=400, detail=detail)
-
-    logger.info("New user registered: %s (id %s)", user["username"], user["id"])
-    send_verification_email(user["email"], token)
-    return user
+        return await oauth.google.authorize_redirect(request, google_callback_url())
+    except Exception:
+        logger.exception("Could not start the Google login")
+        return RedirectResponse("/login.html?error=google", status_code=302)
 
 
-# ---------- Email verification ----------
-
-
-# The link in the email opens this route. It shows a small HTML page.
-@router.get("/verify", response_class=HTMLResponse)
-def verify_email(token: str = "", conn=Depends(get_db)):
-    user_id = find_user_for_token(conn, token)
-    if user_id is None:
-        page = result_page(
-            "Link not valid",
-            "This link is wrong or has expired. Log in and ask for a new email.",
+# Step 2: Google sends the browser back here with a code. We exchange the code
+# for tokens, then read the signed ID token claims (sub, email, name, ...).
+@router.get("/google/callback")
+async def google_callback(request: Request, conn=Depends(get_db)):
+    if not google_is_configured():
+        logger.error(
+            "Google login is not configured: set GOOGLE_CLIENT_ID and "
+            "GOOGLE_CLIENT_SECRET in the environment."
         )
-        return HTMLResponse(page, status_code=400)
+        raise HTTPException(status_code=503, detail="Google login is not configured")
 
-    mark_email_verified(conn, user_id)
-    conn.commit()
-    logger.info("Email verified for user %s", user_id)
-    page = result_page(
-        "Email verified",
-        "Thank you! You can now write posts, comments and likes.",
-    )
-    return HTMLResponse(page)
+    try:
+        token = await oauth.google.authorize_access_token(request)
+    except Exception:
+        logger.exception("Google login failed while exchanging the code")
+        return RedirectResponse("/login.html?error=google", status_code=302)
 
+    userinfo = token.get("userinfo")
+    if userinfo is None:
+        logger.error("Google login failed: the ID token has no user information")
+        return RedirectResponse("/login.html?error=google", status_code=302)
 
-# Send a new verification email (at most one per minute per user).
-@router.post("/resend-verification")
-def resend_verification(user=Depends(require_user), conn=Depends(get_db)):
-    if user["email_verified"]:
-        raise HTTPException(status_code=400, detail="Your email is already verified.")
-    if user["email"] is None:
-        raise HTTPException(status_code=400, detail="Your account has no email.")
-    if email_sent_recently(conn, user["id"]):
+    # Authlib checked the ID token's signature and nonce, and put its claims
+    # in "userinfo". We only need the email, the subject and the name.
+
+    # Google says whether it has verified this email address. We refuse
+    # unverified addresses because we use the email to find the account.
+    if userinfo.get("email_verified") is not True:
         raise HTTPException(
-            status_code=429, detail="Please wait one minute before asking again."
+            status_code=403, detail="Your Google email address is not verified."
         )
 
-    token = create_verification_token(conn, user["id"])
-    conn.commit()
-    send_verification_email(user["email"], token)
-    return {"message": "Verification email sent."}
+    email = (userinfo.get("email") or "").strip().lower()
+    google_sub = userinfo.get("sub")
+    if email == "" or not google_sub:
+        logger.error("Google login failed: the ID token has no email or subject")
+        return RedirectResponse("/login.html?error=google", status_code=302)
 
+    # Only the domains in ALLOWED_EMAIL_DOMAINS may sign in. We take the part
+    # after the last "@" and compare it to the lowercase list.
+    domain = email.rsplit("@", 1)[-1]
+    if domain not in allowed_domains():
+        logger.warning("Google login refused for email domain %r", domain)
+        return RedirectResponse("/login.html?error=domain", status_code=302)
 
-# ---------- Login / logout ----------
-
-
-# Return the IP address of the visitor (None if unknown).
-def client_ip(request: Request):
-    if request.client is None:
-        return None
-    return request.client.host
-
-
-# Log in. After 5 failed tries for a username in 15 minutes we answer 429.
-# The error message is the same for "unknown user" and "wrong password",
-# so an attacker cannot find out which usernames exist.
-@router.post("/login", response_model=UserOut)
-def login(data: LoginIn, request: Request, conn=Depends(get_db)):
-    username = data.username.strip()
-
-    delete_old_attempts(conn)
-    if too_many_failed_logins(conn, username):
+    try:
+        user = find_or_create_user(conn, google_sub, email, userinfo.get("name"))
         conn.commit()
-        logger.warning("Login blocked (too many attempts) for %r", username)
-        raise HTTPException(
-            status_code=429, detail="Too many attempts, try again later."
-        )
+    except Exception:
+        conn.rollback()
+        logger.exception("Google login failed while saving the user")
+        return RedirectResponse("/login.html?error=google", status_code=302)
 
-    user = conn.execute(
-        "SELECT id, username, email, email_verified, password_hash "
-        "FROM users WHERE username = %s",
-        (username,),
-    ).fetchone()
-    if user is None or not bcrypt.checkpw(
-        data.password.encode(), user["password_hash"].encode()
-    ):
-        record_failed_login(conn, username, client_ip(request))
-        conn.commit()
-        logger.warning("Failed login for username %r", username)
-        raise HTTPException(
-            status_code=401, detail="Incorrect username or password."
-        )
-
-    clear_failed_logins(conn, username)
-    conn.commit()
+    # A new session gives a fresh CSRF token. Then we remember who is logged in.
     request.session.clear()
     request.session["user_id"] = user["id"]
-    logger.info("User logged in: %s (id %s)", user["username"], user["id"])
-    return user
+    logger.info("User logged in with Google: %s (id %s)", user["username"], user["id"])
+    return RedirectResponse("/", status_code=302)
 
 
-# Give the page its CSRF token (see csrf.py). The JavaScript sends it back
-# in the X-CSRF-Token header for every POST, PUT and DELETE.
-@router.get("/csrf")
-def csrf_token(request: Request):
-    return {"csrf_token": get_csrf_token(request)}
+# ---------- Finding or creating the user ----------
+
+
+# Return the user linked to this Google subject, or None.
+def find_user_by_google_sub(conn, google_sub):
+    return conn.execute(
+        "SELECT id, username, google_sub FROM users WHERE google_sub = %s",
+        (google_sub,),
+    ).fetchone()
+
+
+# Find the account for a Google login:
+# 1. by Google subject (the normal case, after the first login);
+# 2. by email (an older account: we link it to this Google account);
+# 3. otherwise create a new account with a generated username.
+def find_or_create_user(conn, google_sub, email, display_name):
+    user = find_user_by_google_sub(conn, google_sub)
+    if user is not None:
+        return user
+
+    user = conn.execute(
+        "SELECT id, username, google_sub FROM users WHERE email = %s",
+        (email,),
+    ).fetchone()
+    if user is not None:
+        if user["google_sub"] is not None:
+            raise ValueError("This email is already linked to another Google account.")
+        conn.execute(
+            "UPDATE users SET google_sub = %s WHERE id = %s",
+            (google_sub, user["id"]),
+        )
+        return user
+
+    username = make_unique_username(conn, email)
+    return conn.execute(
+        "INSERT INTO users (username, display_name, email, google_sub, email_verified) "
+        "VALUES (%s, %s, %s, %s, true) "
+        "RETURNING id, username",
+        (username, display_name, email, google_sub),
+    ).fetchone()
+
+
+# True if another user already has this username.
+def username_is_taken(conn, username):
+    row = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM users WHERE username = %s) AS taken",
+        (username,),
+    ).fetchone()
+    return row["taken"]
+
+
+# Build a username from the part of the email before "@": lowercase letters
+# and digits only. If it is taken, add 1, 2, 3, ... until it is free.
+def make_unique_username(conn, email):
+    local_part = email.split("@")[0].lower()
+    base = "".join(
+        character for character in local_part if character in USERNAME_CHARACTERS
+    )
+    if base == "":
+        base = "user"
+    base = base[:MAX_USERNAME_LENGTH]
+
+    username = base
+    number = 1
+    while username_is_taken(conn, username):
+        suffix = str(number)
+        username = base[: MAX_USERNAME_LENGTH - len(suffix)] + suffix
+        number += 1
+    return username
+
+
+# ---------- Logout / current user / CSRF ----------
 
 
 # Log out: forget the logged-in user by emptying the session cookie.
@@ -211,3 +262,16 @@ def logout(request: Request):
 @router.get("/me", response_model=UserOut)
 def me(user=Depends(require_user)):
     return user
+
+
+# Give the page its CSRF token (see csrf.py). The JavaScript sends it back
+# in the X-CSRF-Token header for every POST, PUT and DELETE.
+@router.get("/csrf")
+def csrf_token(request: Request):
+    return {"csrf_token": get_csrf_token(request)}
+
+
+# Public settings the login page needs: which email domains are accepted.
+@router.get("/config")
+def config():
+    return {"allowed_domains": allowed_domains()}

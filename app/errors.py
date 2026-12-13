@@ -22,8 +22,8 @@ async def handle_http_error(request: Request, exc: StarletteHTTPException):
 
 
 # Turn Pydantic's list of problems into one readable sentence.
-# We keep only the first problem, e.g. "password: String should have at least
-# 8 characters". "loc" is where the problem is, like ("body", "password").
+# We keep only the first problem, e.g. "title: String should have at most
+# 120 characters". "loc" is where the problem is, like ("body", "title").
 def validation_message(exc: RequestValidationError):
     first_error = exc.errors()[0]
 
