@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Post · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <article id="post" class="card" hidden>
+      <h1 id="post-title"></h1>
+      <p id="post-meta" class="meta"></p>
+      <div id="post-body" class="post-body"></div>
+
+      <p class="actions">
+        <span id="like-count" class="meta"></span>
+        <button id="like-button" type="button" hidden>Like</button>
+      </p>
+
+      <p id="owner-actions" class="actions" hidden>
+        <a id="edit-link">Edit</a>
+        <button id="delete-post" type="button" class="danger">Delete</button>
+      </p>
+    </article>
+
+    <section id="comments-section" hidden>
+      <h2>Comments</h2>
+      <ul id="comments" class="comment-list"></ul>
+
+      <form id="comment-form" class="card" hidden>
+        <label for="comment-body">Add a comment</label>
+        <textarea id="comment-body" rows="3" required></textarea>
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/post.js"></script>
+</body>
+</html>

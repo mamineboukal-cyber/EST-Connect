@@ -1,0 +1,228 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from .auth import get_current_user, require_user
+from .db import get_db
+from .models import CommentIn, CommentOut, PostIn, PostOut
+
+# Number of posts shown on one page of the home page.
+PAGE_SIZE = 5
+
+router = APIRouter(prefix="/api/posts", tags=["posts"])
+comments_router = APIRouter(prefix="/api/comments", tags=["comments"])
+
+
+# ---------- Helper functions ----------
+
+
+# Return the id of the user, or None for a visitor who is not logged in.
+def user_id_or_none(user):
+    if user is None:
+        return None
+    return user["id"]
+
+
+# Load one post with its author name, like count and "liked by me".
+# Raise 404 if the post does not exist. Used by almost every route below.
+def load_post(conn, post_id, user):
+    post = conn.execute(
+        """
+        SELECT p.id, p.title, p.body, p.created_at, p.author_id,
+               u.username AS author,
+               (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
+               EXISTS (
+                   SELECT 1 FROM likes l
+                   WHERE l.post_id = p.id AND l.user_id = %s
+               ) AS liked_by_me
+        FROM posts p
+        JOIN users u ON u.id = p.author_id
+        WHERE p.id = %s
+        """,
+        (user_id_or_none(user), post_id),
+    ).fetchone()
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found.")
+    return post
+
+
+# Load one comment with its author name. Raise 404 if it does not exist.
+def load_comment(conn, comment_id):
+    comment = conn.execute(
+        """
+        SELECT c.id, c.post_id, c.body, c.created_at, c.author_id,
+               u.username AS author
+        FROM comments c
+        JOIN users u ON u.id = c.author_id
+        WHERE c.id = %s
+        """,
+        (comment_id,),
+    ).fetchone()
+    if comment is None:
+        raise HTTPException(status_code=404, detail="Comment not found.")
+    return comment
+
+
+# Check that the logged-in user wrote this post or comment. Raise 403 if not.
+def check_owner(item, user):
+    if item["author_id"] != user["id"]:
+        raise HTTPException(
+            status_code=403, detail="You can only change your own content."
+        )
+
+
+# Count the likes of one post.
+def count_likes(conn, post_id):
+    row = conn.execute(
+        "SELECT COUNT(*) AS like_count FROM likes WHERE post_id = %s",
+        (post_id,),
+    ).fetchone()
+    return row["like_count"]
+
+
+# ---------- Posts ----------
+
+
+# List posts, newest first, PAGE_SIZE per page.
+# We ask for one extra post: if it comes back, there is a next page.
+@router.get("")
+def list_posts(
+    page: int = Query(default=1, ge=1),
+    user=Depends(get_current_user),
+    conn=Depends(get_db),
+):
+    offset = (page - 1) * PAGE_SIZE
+    rows = conn.execute(
+        """
+        SELECT p.id, p.title, p.body, p.created_at, p.author_id,
+               u.username AS author,
+               (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
+               EXISTS (
+                   SELECT 1 FROM likes l
+                   WHERE l.post_id = p.id AND l.user_id = %s
+               ) AS liked_by_me
+        FROM posts p
+        JOIN users u ON u.id = p.author_id
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT %s OFFSET %s
+        """,
+        (user_id_or_none(user), PAGE_SIZE + 1, offset),
+    ).fetchall()
+
+    has_next = len(rows) > PAGE_SIZE
+    posts = [PostOut(**row) for row in rows[:PAGE_SIZE]]
+    return {"posts": posts, "has_next": has_next}
+
+
+# Show one post.
+@router.get("/{post_id}", response_model=PostOut)
+def get_post(post_id: int, user=Depends(get_current_user), conn=Depends(get_db)):
+    return load_post(conn, post_id, user)
+
+
+# Create a post for the logged-in user.
+@router.post("", status_code=201, response_model=PostOut)
+def create_post(data: PostIn, user=Depends(require_user), conn=Depends(get_db)):
+    row = conn.execute(
+        "INSERT INTO posts (author_id, title, body) VALUES (%s, %s, %s) "
+        "RETURNING id",
+        (user["id"], data.title, data.body),
+    ).fetchone()
+    conn.commit()
+    return load_post(conn, row["id"], user)
+
+
+# Edit a post. Only its author may do it.
+@router.put("/{post_id}", response_model=PostOut)
+def update_post(
+    post_id: int, data: PostIn, user=Depends(require_user), conn=Depends(get_db)
+):
+    post = load_post(conn, post_id, user)
+    check_owner(post, user)
+    conn.execute(
+        "UPDATE posts SET title = %s, body = %s WHERE id = %s",
+        (data.title, data.body, post_id),
+    )
+    conn.commit()
+    return load_post(conn, post_id, user)
+
+
+# Delete a post. Only its author may do it.
+# Its likes and comments are deleted too (ON DELETE CASCADE in schema.sql).
+@router.delete("/{post_id}", status_code=204)
+def delete_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
+    post = load_post(conn, post_id, user)
+    check_owner(post, user)
+    conn.execute("DELETE FROM posts WHERE id = %s", (post_id,))
+    conn.commit()
+
+
+# ---------- Likes ----------
+
+
+# Like a post. "ON CONFLICT DO NOTHING" means liking twice is not an error.
+@router.post("/{post_id}/like")
+def like_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
+    load_post(conn, post_id, user)
+    conn.execute(
+        "INSERT INTO likes (user_id, post_id) VALUES (%s, %s) "
+        "ON CONFLICT DO NOTHING",
+        (user["id"], post_id),
+    )
+    conn.commit()
+    return {"like_count": count_likes(conn, post_id)}
+
+
+# Remove my like from a post (nothing happens if I had not liked it).
+@router.delete("/{post_id}/like")
+def unlike_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
+    load_post(conn, post_id, user)
+    conn.execute(
+        "DELETE FROM likes WHERE user_id = %s AND post_id = %s",
+        (user["id"], post_id),
+    )
+    conn.commit()
+    return {"like_count": count_likes(conn, post_id)}
+
+
+# ---------- Comments ----------
+
+
+# List the comments of a post, oldest first.
+@router.get("/{post_id}/comments", response_model=list[CommentOut])
+def list_comments(post_id: int, conn=Depends(get_db)):
+    load_post(conn, post_id, None)
+    rows = conn.execute(
+        """
+        SELECT c.id, c.post_id, c.body, c.created_at, c.author_id,
+               u.username AS author
+        FROM comments c
+        JOIN users u ON u.id = c.author_id
+        WHERE c.post_id = %s
+        ORDER BY c.created_at ASC, c.id ASC
+        """,
+        (post_id,),
+    ).fetchall()
+    return rows
+
+
+# Add a comment to a post, as the logged-in user.
+@router.post("/{post_id}/comments", status_code=201, response_model=CommentOut)
+def create_comment(
+    post_id: int, data: CommentIn, user=Depends(require_user), conn=Depends(get_db)
+):
+    load_post(conn, post_id, user)
+    row = conn.execute(
+        "INSERT INTO comments (post_id, author_id, body) VALUES (%s, %s, %s) "
+        "RETURNING id",
+        (post_id, user["id"], data.body),
+    ).fetchone()
+    conn.commit()
+    return load_comment(conn, row["id"])
+
+
+# Delete a comment. Only its author may do it.
+@comments_router.delete("/{comment_id}", status_code=204)
+def delete_comment(comment_id: int, user=Depends(require_user), conn=Depends(get_db)):
+    comment = load_comment(conn, comment_id)
+    check_owner(comment, user)
+    conn.execute("DELETE FROM comments WHERE id = %s", (comment_id,))
+    conn.commit()

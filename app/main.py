@@ -1,0 +1,32 @@
+import os
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+from .auth import router as auth_router
+from .posts import comments_router
+from .posts import router as posts_router
+
+# Folder that holds the HTML, CSS and JavaScript files (app/static).
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+
+app = FastAPI(title="EST Connect")
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.environ["SECRET_KEY"],
+    same_site="lax",
+    https_only=False,
+)
+app.include_router(auth_router)
+app.include_router(posts_router)
+app.include_router(comments_router)
+
+@app.get("/api/hello")
+def hello():
+    return {"message": "Hello, blog!"}
+
+# Serve the pages from the same server as the API, so the session cookie
+# works without CORS. html=True makes "/" open index.html.
+# This must come LAST: a mount on "/" would otherwise hide the /api routes.
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

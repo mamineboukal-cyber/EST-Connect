@@ -1,0 +1,183 @@
+/* ---------- Base ---------- */
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  background: #f2f3f5;
+  color: #222;
+  line-height: 1.5;
+}
+
+/* Make sure the "hidden" attribute always hides, even with a class. */
+[hidden] {
+  display: none !important;
+}
+
+a {
+  color: #1d5fbf;
+}
+
+/* ---------- Nav bar ---------- */
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: #1f2430;
+}
+
+.nav a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.brand {
+  font-weight: bold;
+  font-size: 1.2rem;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.nav-user {
+  color: #b8c0cc;
+}
+
+/* ---------- Page column ---------- */
+
+.container {
+  max-width: 42rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.card h1,
+.card h2 {
+  margin-top: 0;
+}
+
+.card h2 a {
+  color: #222;
+  text-decoration: none;
+}
+
+.card h2 a:hover {
+  text-decoration: underline;
+}
+
+/* Small grey text: author, date, like count. */
+.meta {
+  color: #777;
+  font-size: 0.9rem;
+}
+
+/* Keep the line breaks the author typed. */
+.post-body {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ---------- Comments ---------- */
+
+.comment-list {
+  list-style: none;
+  padding: 0;
+}
+
+.comment {
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.comment p {
+  margin: 0.25rem 0;
+}
+
+/* ---------- Forms ---------- */
+
+label {
+  display: block;
+  margin-top: 0.75rem;
+  font-weight: bold;
+}
+
+input,
+textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+button {
+  margin-top: 0.75rem;
+  padding: 0.45rem 1rem;
+  font: inherit;
+  color: #fff;
+  background: #1d5fbf;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #174c99;
+}
+
+/* Buttons inside the nav bar and action rows sit on the same line. */
+.nav button,
+.actions button,
+.comment button {
+  margin-top: 0;
+}
+
+.danger {
+  background: #c0392b;
+}
+
+.danger:hover {
+  background: #992d22;
+}
+
+/* ---------- Messages ---------- */
+
+.error {
+  background: #fdecea;
+  color: #a12622;
+  border: 1px solid #f5c2c0;
+  border-radius: 4px;
+  padding: 0.75rem;
+}
+
+/* ---------- Newer / Older links ---------- */
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+}
