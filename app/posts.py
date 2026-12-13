@@ -24,27 +24,59 @@ def user_id_or_none(user):
     return user["id"]
 
 
-# Load one post with its author name, like count and "liked by me".
+# An empty text (for example "?programme=" from a form) means "no filter".
+def empty_to_none(value):
+    if value == "":
+        return None
+    return value
+
+
+# The ONE query that reads posts, used for the list AND for a single post.
+# It uses named placeholders like %(author)s: psycopg fills them from a dict.
+# Each filter is optional: "%(author)s::text IS NULL OR ..." means
+# "if no author was given, this line lets every post through".
+# (The ::text / ::integer casts tell PostgreSQL the type of an empty value.)
+POSTS_QUERY = """
+    SELECT p.id, p.title, p.body, p.created_at, p.author_id,
+           u.username AS author,
+           u.programme AS author_programme,
+           (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
+           EXISTS (
+               SELECT 1 FROM likes l
+               WHERE l.post_id = p.id AND l.user_id = %(me)s
+           ) AS liked_by_me
+    FROM posts p
+    JOIN users u ON u.id = p.author_id
+    WHERE (%(post_id)s::integer IS NULL OR p.id = %(post_id)s)
+      AND (%(programme)s::text IS NULL OR u.programme = %(programme)s)
+      AND (%(author)s::text IS NULL OR u.username = %(author)s)
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT %(limit)s OFFSET %(offset)s
+"""
+
+
+# Run POSTS_QUERY with the given filters and return the list of posts.
+def fetch_posts(
+    conn, user, post_id=None, programme=None, author=None, limit=1, offset=0
+):
+    params = {
+        "me": user_id_or_none(user),
+        "post_id": post_id,
+        "programme": programme,
+        "author": author,
+        "limit": limit,
+        "offset": offset,
+    }
+    return conn.execute(POSTS_QUERY, params).fetchall()
+
+
+# Load one post with its author, like count and "liked by me".
 # Raise 404 if the post does not exist. Used by almost every route below.
 def load_post(conn, post_id, user):
-    post = conn.execute(
-        """
-        SELECT p.id, p.title, p.body, p.created_at, p.author_id,
-               u.username AS author,
-               (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-               EXISTS (
-                   SELECT 1 FROM likes l
-                   WHERE l.post_id = p.id AND l.user_id = %s
-               ) AS liked_by_me
-        FROM posts p
-        JOIN users u ON u.id = p.author_id
-        WHERE p.id = %s
-        """,
-        (user_id_or_none(user), post_id),
-    ).fetchone()
-    if post is None:
+    posts = fetch_posts(conn, user, post_id=post_id)
+    if len(posts) == 0:
         raise HTTPException(status_code=404, detail="Post not found.")
-    return post
+    return posts[0]
 
 
 # Load one comment with its author name. Raise 404 if it does not exist.
@@ -85,30 +117,24 @@ def count_likes(conn, post_id):
 
 
 # List posts, newest first, PAGE_SIZE per page.
+# Optional filters: ?programme=GI (author's programme), ?author=username.
 # We ask for one extra post: if it comes back, there is a next page.
 @router.get("")
 def list_posts(
     page: int = Query(default=1, ge=1),
+    programme: str | None = Query(default=None, max_length=10),
+    author: str | None = Query(default=None, max_length=40),
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
-    offset = (page - 1) * PAGE_SIZE
-    rows = conn.execute(
-        """
-        SELECT p.id, p.title, p.body, p.created_at, p.author_id,
-               u.username AS author,
-               (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
-               EXISTS (
-                   SELECT 1 FROM likes l
-                   WHERE l.post_id = p.id AND l.user_id = %s
-               ) AS liked_by_me
-        FROM posts p
-        JOIN users u ON u.id = p.author_id
-        ORDER BY p.created_at DESC, p.id DESC
-        LIMIT %s OFFSET %s
-        """,
-        (user_id_or_none(user), PAGE_SIZE + 1, offset),
-    ).fetchall()
+    rows = fetch_posts(
+        conn,
+        user,
+        programme=empty_to_none(programme),
+        author=empty_to_none(author),
+        limit=PAGE_SIZE + 1,
+        offset=(page - 1) * PAGE_SIZE,
+    )
 
     has_next = len(rows) > PAGE_SIZE
     posts = [PostOut(**row) for row in rows[:PAGE_SIZE]]

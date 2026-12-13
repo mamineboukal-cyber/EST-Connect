@@ -10,6 +10,8 @@ from .errors import register_error_handlers
 from .logging_config import log_requests, setup_logging
 from .posts import comments_router
 from .posts import router as posts_router
+from .programmes import router as programmes_router
+from .users import router as users_router
 
 # Folder that holds the HTML, CSS and JavaScript files (app/static).
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -38,6 +40,8 @@ app.add_middleware(BaseHTTPMiddleware, dispatch=log_requests)
 app.include_router(auth_router)
 app.include_router(posts_router)
 app.include_router(comments_router)
+app.include_router(users_router)
+app.include_router(programmes_router)
 
 @app.get("/api/hello")
 def hello():

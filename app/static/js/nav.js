@@ -19,6 +19,17 @@ function makeLink(text, href) {
   return link;
 }
 
+// The address of a user's profile page.
+// encodeURIComponent makes any username safe inside a URL.
+function profileUrl(username) {
+  return "profile.html?username=" + encodeURIComponent(username);
+}
+
+// A link to a user's profile, showing their username.
+function makeProfileLink(username) {
+  return makeLink(username, profileUrl(username));
+}
+
 // Log out, then go back to the home page.
 async function logOut() {
   await api("/auth/logout", { method: "POST" });
@@ -65,9 +76,8 @@ async function loadNav() {
     return;
   }
 
-  const name = document.createElement("span");
+  const name = makeProfileLink(user.username);
   name.className = "nav-user";
-  name.textContent = user.username;
 
   const logoutButton = document.createElement("button");
   logoutButton.textContent = "Log out";

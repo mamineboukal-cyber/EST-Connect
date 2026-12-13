@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit profile · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <h1>Edit my profile</h1>
+    <form id="profile-form" class="card">
+      <label for="display-name">Display name</label>
+      <input id="display-name" name="display_name" maxlength="60">
+
+      <label for="programme">Programme</label>
+      <select id="programme" name="programme">
+        <option value="">None</option>
+      </select>
+
+      <label for="bio">Bio (300 characters max)</label>
+      <textarea id="bio" name="bio" rows="4" maxlength="300"></textarea>
+
+      <button type="submit">Save</button>
+    </form>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/programmes.js"></script>
+  <script src="js/profile-edit.js"></script>
+</body>
+</html>

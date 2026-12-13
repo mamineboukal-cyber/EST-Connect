@@ -8,10 +8,10 @@ let currentPost = null;
 // ---------- The post ----------
 
 // Put the post's text into the page (textContent only, never innerHTML).
+// makePostMeta (cards.js) builds the "by author · programme · date" line.
 function showPost(post) {
   document.getElementById("post-title").textContent = post.title;
-  document.getElementById("post-meta").textContent =
-    "by " + post.author + " · " + formatDate(post.created_at);
+  document.getElementById("post-meta").replaceWith(makePostMeta(post));
   document.getElementById("post-body").textContent = post.body;
   document.getElementById("post").hidden = false;
 }
@@ -81,7 +81,8 @@ function makeCommentItem(comment) {
 
   const meta = document.createElement("p");
   meta.className = "meta";
-  meta.textContent = comment.author + " · " + formatDate(comment.created_at);
+  meta.append(makeProfileLink(comment.author));
+  meta.append(" · " + formatDate(comment.created_at));
 
   const body = document.createElement("p");
   body.className = "post-body";

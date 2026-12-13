@@ -16,6 +16,15 @@
     <p id="error" class="error" hidden></p>
 
     <h1>Latest posts</h1>
+
+    <!-- A normal GET form: submitting it puts the filters in the URL. -->
+    <form id="filters" class="filters" method="get" action="index.html">
+      <select id="programme" name="programme">
+        <option value="">All programmes</option>
+      </select>
+      <button type="submit">Filter</button>
+    </form>
+
     <p id="empty" class="meta" hidden>No posts yet</p>
     <div id="post-list"></div>
 
@@ -27,6 +36,8 @@
 
   <script src="js/api.js"></script>
   <script src="js/nav.js"></script>
+  <script src="js/programmes.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/index.js"></script>
 </body>
 </html>

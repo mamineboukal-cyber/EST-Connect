@@ -1,0 +1,51 @@
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from .auth import require_user
+from .db import get_db
+from .models import ProfileIn, ProfileOut
+
+router = APIRouter(prefix="/api/users", tags=["users"])
+logger = logging.getLogger(__name__)
+
+
+# Load the public profile of a user, with two counters:
+# how many posts they wrote, and how many likes their posts received.
+# Raise 404 if the username does not exist.
+def load_profile(conn, username):
+    profile = conn.execute(
+        """
+        SELECT u.username, u.display_name, u.bio, u.programme, u.created_at,
+               (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id) AS post_count,
+               (SELECT COUNT(*)
+                FROM likes l
+                JOIN posts p ON p.id = l.post_id
+                WHERE p.author_id = u.id) AS like_count
+        FROM users u
+        WHERE u.username = %s
+        """,
+        (username,),
+    ).fetchone()
+    if profile is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return profile
+
+
+# Update my own profile. The user comes from the session, never from the
+# URL, so nobody can change the profile of someone else.
+@router.put("/me", response_model=ProfileOut)
+def update_my_profile(data: ProfileIn, user=Depends(require_user), conn=Depends(get_db)):
+    conn.execute(
+        "UPDATE users SET display_name = %s, bio = %s, programme = %s WHERE id = %s",
+        (data.display_name, data.bio, data.programme, user["id"]),
+    )
+    conn.commit()
+    logger.info("Profile updated by user %s", user["id"])
+    return load_profile(conn, user["username"])
+
+
+# Public profile of any user (no login needed).
+@router.get("/{username}", response_model=ProfileOut)
+def get_profile(username: str, conn=Depends(get_db)):
+    return load_profile(conn, username)

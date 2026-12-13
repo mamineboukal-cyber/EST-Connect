@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <section id="profile" class="card" hidden>
+      <h1 id="profile-name"></h1>
+      <p id="profile-username" class="meta"></p>
+      <p id="profile-programme"></p>
+      <p id="profile-bio" class="post-body"></p>
+      <p id="profile-stats" class="meta"></p>
+      <a id="edit-profile" href="profile-edit.html" hidden>Edit my profile</a>
+    </section>
+
+    <h2 id="posts-heading" hidden>Posts</h2>
+    <p id="empty" class="meta" hidden>No posts yet</p>
+    <div id="post-list"></div>
+
+    <div class="pager">
+      <a id="newer" hidden>&larr; Newer</a>
+      <a id="older" hidden>Older &rarr;</a>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/programmes.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/profile.js"></script>
+</body>
+</html>

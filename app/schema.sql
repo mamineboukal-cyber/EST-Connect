@@ -59,3 +59,11 @@ CREATE TABLE IF NOT EXISTS email_verifications (
     expires_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+
+-- Profiles (feature 4). All optional, so existing users keep working.
+-- The list of valid programmes is in app/programmes.py.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT CHECK (char_length(bio) <= 300);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS programme TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path TEXT;

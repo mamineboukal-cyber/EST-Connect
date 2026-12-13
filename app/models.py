@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .programmes import is_valid_programme
+
 
 class RegisterIn(BaseModel):
     username: str = Field(min_length=1, max_length=40)
@@ -48,6 +50,7 @@ class PostOut(BaseModel):
     created_at: datetime
     author_id: int
     author: str
+    author_programme: str | None
     like_count: int
     liked_by_me: bool
 
@@ -67,3 +70,39 @@ class CommentOut(BaseModel):
     created_at: datetime
     author_id: int
     author: str
+
+
+# Data the browser sends to edit my profile. Every field is optional.
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    display_name: str | None = Field(default=None, max_length=60)
+    bio: str | None = Field(default=None, max_length=300)
+    programme: str | None = None
+
+    # An empty field in the form means "no value": we store NULL.
+    @field_validator("display_name", "bio", "programme")
+    @classmethod
+    def empty_to_none(cls, value):
+        if value == "":
+            return None
+        return value
+
+    # The programme must be one of the list in programmes.py.
+    @field_validator("programme")
+    @classmethod
+    def check_programme(cls, value):
+        if value is not None and not is_valid_programme(value):
+            raise ValueError("Unknown programme.")
+        return value
+
+
+# A public profile as the API sends it.
+class ProfileOut(BaseModel):
+    username: str
+    display_name: str | None
+    bio: str | None
+    programme: str | None
+    created_at: datetime
+    post_count: int
+    like_count: int
