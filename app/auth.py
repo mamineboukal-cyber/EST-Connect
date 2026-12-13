@@ -1,3 +1,5 @@
+import logging
+
 import bcrypt
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -6,6 +8,7 @@ from .db import get_db
 from .models import LoginIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/register", status_code=201, response_model=UserOut)
@@ -25,6 +28,7 @@ def register(data: RegisterIn, conn=Depends(get_db)):
         raise HTTPException(
             status_code=400, detail=f"User {username} is already registered."
         )
+    logger.info("New user registered: %s (id %s)", user["username"], user["id"])
     return user
 
 
@@ -37,17 +41,22 @@ def login(data: LoginIn, request: Request, conn=Depends(get_db)):
     if user is None or not bcrypt.checkpw(
         data.password.encode(), user["password_hash"].encode()
     ):
+        logger.warning("Failed login for username %r", data.username.strip())
         raise HTTPException(
             status_code=401, detail="Incorrect username or password."
         )
     request.session.clear()
     request.session["user_id"] = user["id"]
+    logger.info("User logged in: %s (id %s)", user["username"], user["id"])
     return user
+
 
 # Log out: forget the logged-in user by emptying the session cookie.
 @router.post("/logout", status_code=204)
 def logout(request: Request):
+    user_id = request.session.get("user_id")
     request.session.clear()
+    logger.info("User logged out (id %s)", user_id)
 
 
 # Dependency: return the logged-in user (id, username), or None for a visitor.

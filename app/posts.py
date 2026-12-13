@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .auth import get_current_user, require_user
@@ -9,6 +11,7 @@ PAGE_SIZE = 5
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
 comments_router = APIRouter(prefix="/api/comments", tags=["comments"])
+logger = logging.getLogger(__name__)
 
 
 # ---------- Helper functions ----------
@@ -127,6 +130,7 @@ def create_post(data: PostIn, user=Depends(require_user), conn=Depends(get_db)):
         (user["id"], data.title, data.body),
     ).fetchone()
     conn.commit()
+    logger.info("Post %s created by user %s", row["id"], user["id"])
     return load_post(conn, row["id"], user)
 
 
@@ -153,6 +157,7 @@ def delete_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
     check_owner(post, user)
     conn.execute("DELETE FROM posts WHERE id = %s", (post_id,))
     conn.commit()
+    logger.info("Post %s deleted by user %s", post_id, user["id"])
 
 
 # ---------- Likes ----------

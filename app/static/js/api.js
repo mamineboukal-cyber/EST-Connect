@@ -33,19 +33,14 @@ async function api(path, options = {}) {
   return data;
 }
 
-// Turn a FastAPI error answer into one readable sentence.
-// "detail" is a string for our own errors (HTTPException), and a list of
-// problems for validation errors (422), for example a password too short.
+// Get the message from an API error answer.
+// Every API error has the same shape {"detail": "one sentence"} (see
+// app/errors.py). Without JSON (server down, proxy error) we use a default.
 function errorMessage(data, status) {
-  if (data === null || data.detail === undefined) {
+  if (data === null || typeof data.detail !== "string") {
     return "Something went wrong (error " + status + ").";
   }
-  if (typeof data.detail === "string") {
-    return data.detail;
-  }
-  const firstProblem = data.detail[0];
-  const fieldName = firstProblem.loc[firstProblem.loc.length - 1];
-  return fieldName + ": " + firstProblem.msg;
+  return data.detail;
 }
 
 // Show a message in the page's error element (<p id="error">).

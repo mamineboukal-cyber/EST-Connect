@@ -2,22 +2,35 @@ import os
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from .auth import router as auth_router
+from .errors import register_error_handlers
+from .logging_config import log_requests, setup_logging
 from .posts import comments_router
 from .posts import router as posts_router
 
 # Folder that holds the HTML, CSS and JavaScript files (app/static).
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
+setup_logging()
+
 app = FastAPI(title="EST Connect")
 
+# Same JSON error shape {"detail": "..."} for every error (see errors.py).
+register_error_handlers(app)
+
+# Middlewares: the LAST one added runs FIRST on each request.
+# 1. SessionMiddleware reads the session cookie (request.session).
+# 2. log_requests is added last so it measures the whole request.
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ["SECRET_KEY"],
     same_site="lax",
     https_only=False,
 )
+app.add_middleware(BaseHTTPMiddleware, dispatch=log_requests)
+
 app.include_router(auth_router)
 app.include_router(posts_router)
 app.include_router(comments_router)
