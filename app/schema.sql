@@ -81,3 +81,7 @@ CREATE TABLE IF NOT EXISTS post_tags (
     tag_id  INTEGER NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
     PRIMARY KEY (post_id, tag_id)
 );
+
+
+-- Optional image of a post (feature 6): the file name in UPLOAD_DIR.
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS image_path TEXT;

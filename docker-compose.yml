@@ -30,6 +30,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     ports:
       - "8000:8000"
+    # Uploaded images are saved in /code/uploads (UPLOAD_DIR). A named volume
+    # keeps them when the container is recreated (like db_data for the database).
+    volumes:
+      - uploads_data:/code/uploads
     # Start only when the database is ready to accept connections.
     depends_on:
       db:
@@ -37,3 +41,4 @@ services:
 
 volumes:
   db_data:
+  uploads_data:

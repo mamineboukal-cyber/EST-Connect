@@ -1,11 +1,12 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 
 from .auth import get_current_user, require_user, require_verified_user
 from .db import get_db
 from .models import CommentIn, CommentOut, PostIn, PostOut
 from .tags import save_post_tags
+from .uploads import delete_upload, save_post_image, upload_url
 
 # Number of posts shown on one page of the home page.
 PAGE_SIZE = 5
@@ -53,9 +54,10 @@ def search_pattern(text):
 # "if no author was given, this line lets every post through".
 # (The ::text / ::integer casts tell PostgreSQL the type of an empty value.)
 POSTS_QUERY = """
-    SELECT p.id, p.title, p.body, p.created_at, p.author_id,
+    SELECT p.id, p.title, p.body, p.created_at, p.author_id, p.image_path,
            u.username AS author,
            u.programme AS author_programme,
+           u.avatar_path AS author_avatar_path,
            (SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS like_count,
            EXISTS (
                SELECT 1 FROM likes l
@@ -107,7 +109,13 @@ def fetch_posts(
         "limit": limit,
         "offset": offset,
     }
-    return conn.execute(POSTS_QUERY, params).fetchall()
+    posts = conn.execute(POSTS_QUERY, params).fetchall()
+
+    # The database stores file names; the browser needs addresses.
+    for post in posts:
+        post["image_url"] = upload_url(post["image_path"])
+        post["author_avatar_url"] = upload_url(post["author_avatar_path"])
+    return posts
 
 
 # Load one post with its author, like count and "liked by me".
@@ -235,7 +243,36 @@ def delete_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
     check_owner(post, user)
     conn.execute("DELETE FROM posts WHERE id = %s", (post_id,))
     conn.commit()
+    delete_upload(post["image_path"])
     logger.info("Post %s deleted by user %s", post_id, user["id"])
+
+
+# ---------- Post image ----------
+
+
+# Add or replace the image of a post (author only). The old file is deleted.
+@router.post("/{post_id}/image", response_model=PostOut)
+def upload_post_image(
+    post_id: int, file: UploadFile, user=Depends(require_user), conn=Depends(get_db)
+):
+    post = load_post(conn, post_id, user)
+    check_owner(post, user)
+    filename = save_post_image(file)
+    conn.execute("UPDATE posts SET image_path = %s WHERE id = %s", (filename, post_id))
+    conn.commit()
+    delete_upload(post["image_path"])
+    return load_post(conn, post_id, user)
+
+
+# Remove the image of a post (author only).
+@router.delete("/{post_id}/image", response_model=PostOut)
+def remove_post_image(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
+    post = load_post(conn, post_id, user)
+    check_owner(post, user)
+    conn.execute("UPDATE posts SET image_path = NULL WHERE id = %s", (post_id,))
+    conn.commit()
+    delete_upload(post["image_path"])
+    return load_post(conn, post_id, user)
 
 
 # ---------- Likes ----------

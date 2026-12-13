@@ -87,6 +87,8 @@ class PostOut(BaseModel):
     like_count: int
     liked_by_me: bool
     tags: list[str]
+    image_url: str | None
+    author_avatar_url: str | None
 
 
 # Data the browser sends to add a comment.
@@ -137,6 +139,7 @@ class ProfileOut(BaseModel):
     display_name: str | None
     bio: str | None
     programme: str | None
+    avatar_url: str | None
     created_at: datetime
     post_count: int
     like_count: int

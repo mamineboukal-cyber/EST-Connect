@@ -18,6 +18,9 @@ async function start() {
     );
     displayNameInput.value = profile.display_name || "";
     bioInput.value = profile.bio || "";
+    if (profile.avatar_url) {
+      document.getElementById("avatar-preview").src = profile.avatar_url;
+    }
     await fillProgrammeSelect(programmeSelect, profile.programme);
   } catch (error) {
     showError(error.message);
@@ -43,8 +46,31 @@ async function onProfileSubmit(event) {
   }
 }
 
+// Upload the chosen picture as my avatar, then show the new one.
+async function onAvatarSubmit(event) {
+  event.preventDefault();
+  hideError();
+  document.getElementById("avatar-success").hidden = true;
+
+  const formData = new FormData();
+  formData.append("file", document.getElementById("avatar-file").files[0]);
+  try {
+    const profile = await api("/users/me/avatar", {
+      method: "POST",
+      body: formData,
+    });
+    document.getElementById("avatar-preview").src = profile.avatar_url;
+    document.getElementById("avatar-success").hidden = false;
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
 document
   .getElementById("profile-form")
   .addEventListener("submit", onProfileSubmit);
+document
+  .getElementById("avatar-form")
+  .addEventListener("submit", onAvatarSubmit);
 
 start();

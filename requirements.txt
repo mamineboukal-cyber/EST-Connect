@@ -4,3 +4,5 @@ psycopg[binary]>=3.2.10,<3.3
 itsdangerous==2.2.0
 bcrypt==4.2.1
 python-dotenv==1.0.1
+python-multipart==0.0.34
+pillow==13.0.0

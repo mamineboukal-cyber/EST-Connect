@@ -30,6 +30,14 @@
 
       <button type="submit">Save</button>
     </form>
+
+    <form id="avatar-form" class="card">
+      <label for="avatar-file">Profile picture (JPEG, PNG or WEBP, 2 MB max)</label>
+      <img id="avatar-preview" class="avatar avatar-large" src="img/avatar.svg" alt="">
+      <input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" required>
+      <button type="submit">Upload picture</button>
+      <p id="avatar-success" class="success" hidden>Picture saved.</p>
+    </form>
   </main>
 
   <script src="js/api.js"></script>

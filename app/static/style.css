@@ -91,6 +91,50 @@ a {
   overflow-wrap: break-word;
 }
 
+/* Round profile pictures. */
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 0.4rem;
+}
+
+.avatar-large {
+  display: block;
+  width: 96px;
+  height: 96px;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.profile-head h1 {
+  margin: 0;
+}
+
+/* Post images never get wider than the card. */
+.post-image {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  margin: 0.75rem 0;
+}
+
+/* A checkbox and its text on one line. */
+.checkbox {
+  font-weight: normal;
+}
+
+.checkbox input {
+  display: inline;
+  width: auto;
+}
+
 /* Small grey label, for example the programme "GI". */
 .badge {
   display: inline-block;

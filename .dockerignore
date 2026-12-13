@@ -7,3 +7,5 @@ __pycache__
 *.pyc
 .env
 .git
+# Uploaded images live in a Docker volume, not in the image.
+uploads

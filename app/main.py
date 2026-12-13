@@ -12,6 +12,7 @@ from .posts import comments_router
 from .posts import router as posts_router
 from .programmes import router as programmes_router
 from .tags import router as tags_router
+from .uploads import UPLOAD_DIR
 from .users import router as users_router
 
 # Folder that holds the HTML, CSS and JavaScript files (app/static).
@@ -48,6 +49,11 @@ app.include_router(tags_router)
 @app.get("/api/hello")
 def hello():
     return {"message": "Hello, blog!"}
+
+# Serve the uploaded images at /uploads/<file name>.
+# The folder is created if it does not exist yet.
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 # Serve the pages from the same server as the API, so the session cookie
 # works without CORS. html=True makes "/" open index.html.

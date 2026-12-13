@@ -22,7 +22,11 @@ async function api(path, options = {}) {
     method: options.method || "GET",
     headers: {},
   };
-  if (options.body !== undefined) {
+  if (options.body instanceof FormData) {
+    // A file upload: the browser writes the right Content-Type itself
+    // (multipart/form-data with a "boundary"), so we must not set it.
+    fetchOptions.body = options.body;
+  } else if (options.body !== undefined) {
     fetchOptions.headers["Content-Type"] = "application/json";
     fetchOptions.body = JSON.stringify(options.body);
   }

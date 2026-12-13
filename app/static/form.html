@@ -26,6 +26,13 @@
       <label for="tags">Tags (separated by commas, 5 max)</label>
       <input id="tags" name="tags" placeholder="python, exams, stage">
 
+      <label for="image">Image (optional: JPEG, PNG or WEBP, 2 MB max)</label>
+      <img id="current-image" class="post-image" alt="Current image" hidden>
+      <label id="remove-image-label" class="checkbox" hidden>
+        <input id="remove-image" type="checkbox"> Remove the current image
+      </label>
+      <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+
       <button type="submit">Save</button>
     </form>
   </main>

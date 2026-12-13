@@ -9,6 +9,8 @@ async function showProfile(profile) {
     profile.display_name || profile.username;
   document.getElementById("profile-username").textContent =
     "@" + profile.username;
+  document.getElementById("profile-avatar").src =
+    profile.avatar_url || DEFAULT_AVATAR;
 
   if (profile.programme) {
     document.getElementById("profile-programme").textContent =

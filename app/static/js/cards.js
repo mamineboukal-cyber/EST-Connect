@@ -21,11 +21,24 @@ function makeExcerpt(text) {
   return text.slice(0, EXCERPT_LENGTH) + "...";
 }
 
-// Build the "by author · GI · date" line of a post.
+// The default picture for users without an avatar.
+const DEFAULT_AVATAR = "img/avatar.svg";
+
+// Build a round avatar image. url can be null: then we use the default one.
+function makeAvatar(url) {
+  const image = document.createElement("img");
+  image.className = "avatar";
+  image.src = url || DEFAULT_AVATAR;
+  image.alt = "";
+  return image;
+}
+
+// Build the "avatar by author · GI · date" line of a post.
 // append() with a string adds plain text, so it is safe like textContent.
 function makePostMeta(post) {
   const meta = document.createElement("p");
   meta.className = "meta";
+  meta.append(makeAvatar(post.author_avatar_url));
   meta.append("by ", makeProfileLink(post.author));
   if (post.author_programme) {
     const badge = document.createElement("span");

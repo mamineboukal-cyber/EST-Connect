@@ -1,9 +1,12 @@
 // If the URL has ?id=N we edit post N, otherwise we create a new post.
-const postId = new URLSearchParams(window.location.search).get("id");
+// ("let": after a new post is saved, we switch to edit mode, see below.)
+let postId = new URLSearchParams(window.location.search).get("id");
 
 const titleInput = document.getElementById("title");
 const bodyInput = document.getElementById("body");
 const tagsInput = document.getElementById("tags");
+const imageInput = document.getElementById("image");
+const removeImageBox = document.getElementById("remove-image");
 
 // Turn "python, exams , ,stage" into ["python", "exams", "stage"].
 function readTags() {
@@ -40,8 +43,35 @@ async function start() {
     titleInput.value = post.title;
     bodyInput.value = post.body;
     tagsInput.value = post.tags.join(", ");
+    showCurrentImage(post);
   } catch (error) {
     showError(error.message);
+  }
+}
+
+// In edit mode, show the current image and the "Remove" checkbox.
+function showCurrentImage(post) {
+  if (post.image_url === null) {
+    return;
+  }
+  const image = document.getElementById("current-image");
+  image.src = post.image_url;
+  image.hidden = false;
+  document.getElementById("remove-image-label").hidden = false;
+}
+
+// After the text is saved: remove the image and/or upload the new one.
+async function saveImage(savedPostId) {
+  if (removeImageBox.checked) {
+    await api("/posts/" + savedPostId + "/image", { method: "DELETE" });
+  }
+  if (imageInput.files.length > 0) {
+    const formData = new FormData();
+    formData.append("file", imageInput.files[0]);
+    await api("/posts/" + savedPostId + "/image", {
+      method: "POST",
+      body: formData,
+    });
   }
 }
 
@@ -57,8 +87,9 @@ async function onFormSubmit(event) {
     path = "/posts/" + postId;
   }
 
+  let post;
   try {
-    const post = await api(path, {
+    post = await api(path, {
       method: method,
       body: {
         title: titleInput.value,
@@ -66,9 +97,19 @@ async function onFormSubmit(event) {
         tags: readTags(),
       },
     });
-    window.location.href = "post.html?id=" + post.id;
   } catch (error) {
     showError(error.message);
+    return;
+  }
+
+  // The text is saved. If the image is refused, we stay on the page in
+  // edit mode, so sending the form again updates this post (no duplicate).
+  try {
+    await saveImage(post.id);
+    window.location.href = "post.html?id=" + post.id;
+  } catch (error) {
+    postId = String(post.id);
+    showError("Your post was saved, but not the image: " + error.message);
   }
 }
 

@@ -13,6 +13,11 @@ function showPost(post) {
   document.getElementById("post-title").textContent = post.title;
   document.getElementById("post-meta").replaceWith(makePostMeta(post));
   document.getElementById("post-body").textContent = post.body;
+  if (post.image_url) {
+    const image = document.getElementById("post-image");
+    image.src = post.image_url;
+    image.hidden = false;
+  }
   document.getElementById("post-tags").replaceWith(makeTagList(post.tags));
   document.getElementById("post").hidden = false;
 }

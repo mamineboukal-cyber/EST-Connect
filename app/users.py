@@ -1,10 +1,11 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 
 from .auth import require_user
 from .db import get_db
 from .models import ProfileIn, ProfileOut
+from .uploads import delete_upload, save_avatar, upload_url
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 logger = logging.getLogger(__name__)
@@ -17,6 +18,7 @@ def load_profile(conn, username):
     profile = conn.execute(
         """
         SELECT u.username, u.display_name, u.bio, u.programme, u.created_at,
+               u.avatar_path,
                (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id) AS post_count,
                (SELECT COUNT(*)
                 FROM likes l
@@ -29,6 +31,7 @@ def load_profile(conn, username):
     ).fetchone()
     if profile is None:
         raise HTTPException(status_code=404, detail="User not found.")
+    profile["avatar_url"] = upload_url(profile["avatar_path"])
     return profile
 
 
@@ -42,6 +45,22 @@ def update_my_profile(data: ProfileIn, user=Depends(require_user), conn=Depends(
     )
     conn.commit()
     logger.info("Profile updated by user %s", user["id"])
+    return load_profile(conn, user["username"])
+
+
+# Upload a new avatar for me. The old file is deleted from the disk.
+@router.post("/me/avatar", response_model=ProfileOut)
+def upload_my_avatar(file: UploadFile, user=Depends(require_user), conn=Depends(get_db)):
+    filename = save_avatar(file)
+    old = conn.execute(
+        "SELECT avatar_path FROM users WHERE id = %s", (user["id"],)
+    ).fetchone()
+    conn.execute(
+        "UPDATE users SET avatar_path = %s WHERE id = %s", (filename, user["id"])
+    )
+    conn.commit()
+    delete_upload(old["avatar_path"])
+    logger.info("Avatar updated by user %s", user["id"])
     return load_profile(conn, user["username"])
 
 
