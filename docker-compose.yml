@@ -1,12 +1,39 @@
 services:
+  # PostgreSQL database.
   db:
     image: postgres:16
     container_name: est-connect-db
     env_file: .env
     ports:
       - "5432:5432"
+    # The named volume keeps the data when the container is recreated.
     volumes:
       - db_data:/var/lib/postgresql/data
+    # pg_isready says when PostgreSQL accepts connections.
+    # The web service waits for this before starting.
+    # (Compose reads POSTGRES_USER and POSTGRES_DB from the .env file.)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # FastAPI app: serves the API (/api/...) and the HTML pages.
+  web:
+    build: .
+    container_name: blog-web
+    env_file: .env
+    # In .env, DATABASE_URL points to "localhost" (for running uvicorn on
+    # our own computer). Inside this container, "localhost" is the web
+    # container itself, so we point to the "db" service name instead.
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    ports:
+      - "8000:8000"
+    # Start only when the database is ready to accept connections.
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db_data:

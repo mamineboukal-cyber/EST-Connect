@@ -1,0 +1,9 @@
+# Files Docker must NOT copy into the image.
+# venv: the container installs its own packages.
+# .env: secrets are given at run time by docker compose, never baked in the image.
+venv
+.venv
+__pycache__
+*.pyc
+.env
+.git
