@@ -68,6 +68,10 @@ async function addBell(navLinks) {
 // Fill the right side of the nav bar, depending on who is logged in.
 async function loadNav() {
   const navLinks = document.getElementById("nav-links");
+
+  // Every visitor (logged in or not) can browse the events page.
+  navLinks.append(makeLink("Events", "events.html"));
+
   const user = await getCurrentUser();
 
   if (user === null) {

@@ -11,6 +11,7 @@ let currentPost = null;
 // makePostMeta (cards.js) builds the "by author · programme · date" line.
 function showPost(post) {
   document.getElementById("post-title").textContent = post.title;
+  document.getElementById("post-badges").replaceWith(makeBadges(post));
   document.getElementById("post-meta").replaceWith(makePostMeta(post));
   document.getElementById("post-body").textContent = post.body;
   if (post.image_url) {
@@ -50,6 +51,88 @@ async function onLikeClick() {
     currentPost.like_count = data.like_count;
     currentPost.liked_by_me = !currentPost.liked_by_me;
     showLikes();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+// ---------- Poll ----------
+
+// One option of the poll, as a button with a result bar behind the text.
+// The percentage is the share of this option among all the votes.
+function makePollButton(option) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "poll-option";
+  if (currentPost.poll.my_vote === option.id) {
+    button.classList.add("my-vote");
+  }
+
+  let percent = 0;
+  if (currentPost.poll.total_votes > 0) {
+    percent = Math.round((option.votes * 100) / currentPost.poll.total_votes);
+  }
+
+  const bar = document.createElement("span");
+  bar.className = "poll-bar";
+  bar.style.width = percent + "%";
+
+  const label = document.createElement("span");
+  label.className = "poll-label";
+  label.textContent =
+    option.text + " — " + option.votes + " (" + percent + "%)";
+
+  button.append(bar, label);
+
+  // A visitor can read the results but needs to log in to vote.
+  if (currentUser !== null) {
+    button.addEventListener("click", function () {
+      vote(option.id);
+    });
+  } else {
+    button.disabled = true;
+  }
+  return button;
+}
+
+// Draw the poll, or hide the section when the post has no poll.
+function showPoll() {
+  const box = document.getElementById("poll");
+  box.replaceChildren();
+
+  if (currentPost.poll === null) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+
+  for (const option of currentPost.poll.options) {
+    box.append(makePollButton(option));
+  }
+
+  const total = document.createElement("p");
+  total.className = "meta poll-total";
+  total.textContent = currentPost.poll.total_votes + " vote(s)";
+  box.append(total);
+
+  if (currentUser === null) {
+    const hint = document.createElement("p");
+    hint.className = "meta";
+    hint.textContent = "Log in to vote.";
+    box.append(hint);
+  }
+}
+
+// Send my vote. The API sends the fresh results back, then we redraw.
+// Voting again simply replaces the previous vote.
+async function vote(optionId) {
+  hideError();
+  try {
+    currentPost.poll = await api("/posts/" + postId + "/vote", {
+      method: "POST",
+      body: { option_id: optionId },
+    });
+    showPoll();
   } catch (error) {
     showError(error.message);
   }
@@ -177,6 +260,7 @@ async function start() {
 
   showPost(currentPost);
   showLikes();
+  showPoll();
   showOwnerActions();
 
   document.getElementById("comments-section").hidden = false;

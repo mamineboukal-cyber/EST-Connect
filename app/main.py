@@ -5,10 +5,13 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from .auth import router as auth_router
+from .categories import router as categories_router
 from .csrf import check_csrf
 from .errors import register_error_handlers
+from .events import router as events_router
 from .logging_config import log_requests, setup_logging
 from .notifications import router as notifications_router
+from .polls import router as polls_router
 from .posts import comments_router
 from .posts import router as posts_router
 from .programmes import router as programmes_router
@@ -45,6 +48,9 @@ app.add_middleware(BaseHTTPMiddleware, dispatch=log_requests)
 app.include_router(auth_router)
 app.include_router(posts_router)
 app.include_router(comments_router)
+app.include_router(categories_router)
+app.include_router(polls_router)
+app.include_router(events_router)
 app.include_router(users_router)
 app.include_router(programmes_router)
 app.include_router(tags_router)

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event · EST Connect</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_content.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html">EST Connect</a>
+    <span id="nav-links" class="nav-links"></span>
+  </nav>
+
+  <main class="container">
+    <p id="error" class="error" hidden></p>
+
+    <article id="event" class="card" hidden>
+      <h1 id="event-title"></h1>
+      <p id="event-meta" class="meta"></p>
+      <p id="event-location" class="event-location"></p>
+      <div id="event-description" class="event-description"></div>
+      <p id="event-going" class="event-count"></p>
+
+      <p class="actions">
+        <button id="rsvp-button" type="button" hidden>I'm going</button>
+        <span id="rsvp-hint" class="meta" hidden>Log in to say you are going.</span>
+      </p>
+
+      <p id="owner-actions" class="event-actions" hidden>
+        <a id="edit-link">Edit</a>
+        <button id="delete-event" type="button" class="danger">Delete</button>
+      </p>
+    </article>
+
+    <p><a href="events.html">Back to events</a></p>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/event.js"></script>
+</body>
+</html>

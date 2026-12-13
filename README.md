@@ -10,6 +10,9 @@ EST Connect is a small blog for the students of **EST Tétouan**. Students sign 
 - **Profiles**: display name, bio, programme (filière), avatar, and the user's posts. You can filter posts by programme.
 - **Search and tags**: search in titles and bodies, filter by tag, and see the popular tags. Filters and pagination work together and stay in the URL, so you can share a filtered page.
 - **Notifications**: you are notified when someone likes or comments on your post (🔔 in the nav bar).
+- **Categories and sorting**: every post has one category (announcements, internships, projects, resources, questions, campus; the list is in `app/categories.py`). The home page has category chips and Latest / Trending / Popular tabs, kept in the URL. Trending = likes + 2 x comments of the last 7 days.
+- **Polls**: when creating a post you can add a poll with 2 to 5 options. Each user has one vote per poll; voting again replaces it. Results are shown as bars.
+- **Events**: students create events (title, place, date), everyone can browse upcoming and past events, and logged-in users can say they are going (RSVP).
 - **Pagination**: 5 posts per page, with Newer / Older links.
 - **Security**:
   - CSRF token on every request that changes data.
@@ -121,6 +124,22 @@ Old password-only accounts without an email cannot log in any more; they are tre
 | GET    | `/api/notifications`                    | Logged in       | 200 |
 | GET    | `/api/notifications/unread-count`       | Logged in       | 200 |
 | POST   | `/api/notifications/read`               | Logged in       | 204 |
+
+### Content routes (categories, polls, events)
+
+The tables are in `app/schema_content.sql`. `init_db` runs `schema.sql`, then every `schema_*.sql` file in alphabetical order. `GET /api/posts` also accepts `?category=` and `?sort=latest|popular|trending`, together with the other filters and pagination. A post has `category`, `category_name` and `poll` (`null` or `{options: [{id, text, votes}], total_votes, my_vote}`); `POST /api/posts` accepts an optional `poll_options` (2 to 5 texts, creation only).
+
+| Method | Path                                    | Who             | Success |
+|--------|-----------------------------------------|-----------------|---------|
+| GET    | `/api/categories`                       | Anyone          | 200 |
+| POST   | `/api/posts/{id}/vote` (`{"option_id": N}`) | Logged in   | 200 |
+| GET    | `/api/events?when=upcoming\|past&page=` | Anyone          | 200 |
+| GET    | `/api/events/{id}`                      | Anyone          | 200 |
+| POST   | `/api/events`                           | Logged in (date in the future) | 201 |
+| PUT    | `/api/events/{id}`                      | Creator         | 200 |
+| DELETE | `/api/events/{id}`                      | Creator         | 204 |
+| POST   | `/api/events/{id}/rsvp`                 | Logged in       | 200 |
+| DELETE | `/api/events/{id}/rsvp`                 | Logged in       | 200 |
 
 FastAPI also generates interactive docs at http://localhost:8000/docs.
 

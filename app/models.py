@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .categories import is_valid_category
+from .models_content import MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, PollOut
 from .programmes import is_valid_programme
 
 
@@ -36,6 +38,42 @@ class PostIn(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     body: str = Field(min_length=1)
     tags: list[str] = Field(default_factory=list)
+    # Category code, checked against the list in app/categories.py.
+    category: str = "campus"
+    # Optional poll: 2 to 5 short texts, used only when creating a post.
+    # None (or an empty list) means "no poll".
+    poll_options: list[str] | None = None
+
+    # The category must be one of the codes in app/categories.py.
+    @field_validator("category")
+    @classmethod
+    def check_category(cls, category):
+        if not is_valid_category(category):
+            raise ValueError("Unknown category.")
+        return category
+
+    # Clean the poll options: no empty one, 2 to 5 options, 80 characters max.
+    # An empty form section ([]) means "no poll", so it becomes None.
+    @field_validator("poll_options")
+    @classmethod
+    def check_poll_options(cls, options):
+        if options is None:
+            return None
+        clean_options = []
+        for text in options:
+            text = text.strip()
+            if text != "":
+                clean_options.append(text)
+        if len(clean_options) == 0:
+            return None
+        if len(clean_options) < MIN_POLL_OPTIONS:
+            raise ValueError("A poll needs 2 to 5 options.")
+        if len(clean_options) > MAX_POLL_OPTIONS:
+            raise ValueError("A poll needs 2 to 5 options.")
+        for text in clean_options:
+            if len(text) > 80:
+                raise ValueError("Each poll option must have 80 characters max.")
+        return clean_options
 
     # Clean the tags: lowercase, no empty tag, no duplicates, then check
     # the rules above. Returns the clean list.
@@ -71,6 +109,11 @@ class PostOut(BaseModel):
     tags: list[str]
     image_url: str | None
     author_avatar_url: str | None
+    # Category code and its readable name ("campus" / "Campus life").
+    category: str
+    category_name: str
+    # The poll of the post, or None when it has no poll.
+    poll: PollOut | None
 
 
 # Data the browser sends to add a comment.

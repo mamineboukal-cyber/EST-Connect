@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home · EST Connect</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/extra_content.css">
 </head>
 <body>
   <nav class="nav">
@@ -15,7 +16,11 @@
   <main class="container">
     <p id="error" class="error" hidden></p>
 
-    <h1>Latest posts</h1>
+    <h1>Posts</h1>
+
+    <!-- Category chips and sort tabs: the page scripts fill them. -->
+    <div id="category-chips" class="chips"></div>
+    <div id="sort-tabs" class="sort-tabs"></div>
 
     <!-- A normal GET form: submitting it puts the filters in the URL. -->
     <form id="filters" class="filters" method="get" action="index.html">
@@ -23,8 +28,10 @@
       <select id="programme" name="programme">
         <option value="">All programmes</option>
       </select>
-      <!-- Keeps the chosen tag when the form is sent again. -->
+      <!-- Keeps the chosen tag, category and sort when the form is sent. -->
       <input id="tag" name="tag" type="hidden">
+      <input id="category" name="category" type="hidden">
+      <input id="sort" name="sort" type="hidden">
       <button type="submit">Search</button>
     </form>
 
