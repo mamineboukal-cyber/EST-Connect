@@ -1,0 +1,5 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+psycopg[binary]>=3.2.10,<3.3
+itsdangerous==2.2.0
+bcrypt==4.2.1
