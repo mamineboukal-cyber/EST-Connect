@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from .auth import get_current_user, require_user, require_verified_user
 from .db import get_db
 from .models import CommentIn, CommentOut, PostIn, PostOut
+from .notifications import notify
 from .tags import save_post_tags
 from .uploads import delete_upload, save_post_image, upload_url
 
@@ -284,12 +285,13 @@ def remove_post_image(post_id: int, user=Depends(require_user), conn=Depends(get
 def like_post(
     post_id: int, user=Depends(require_verified_user), conn=Depends(get_db)
 ):
-    load_post(conn, post_id, user)
+    post = load_post(conn, post_id, user)
     conn.execute(
         "INSERT INTO likes (user_id, post_id) VALUES (%s, %s) "
         "ON CONFLICT DO NOTHING",
         (user["id"], post_id),
     )
+    notify(conn, post["author_id"], user["id"], "like", post_id)
     conn.commit()
     return {"like_count": count_likes(conn, post_id)}
 
@@ -335,12 +337,13 @@ def create_comment(
     user=Depends(require_verified_user),
     conn=Depends(get_db),
 ):
-    load_post(conn, post_id, user)
+    post = load_post(conn, post_id, user)
     row = conn.execute(
         "INSERT INTO comments (post_id, author_id, body) VALUES (%s, %s, %s) "
         "RETURNING id",
         (post_id, user["id"], data.body),
     ).fetchone()
+    notify(conn, post["author_id"], user["id"], "comment", post_id)
     conn.commit()
     return load_comment(conn, row["id"])
 

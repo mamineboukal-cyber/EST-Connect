@@ -85,3 +85,20 @@ CREATE TABLE IF NOT EXISTS post_tags (
 
 -- Optional image of a post (feature 6): the file name in UPLOAD_DIR.
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS image_path TEXT;
+
+
+-- Notifications (feature 7): user_id receives it, actor_id did the action.
+-- Deleting a user or a post deletes its notifications too.
+CREATE TABLE IF NOT EXISTS notifications (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    actor_id   INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    type       TEXT NOT NULL CHECK (type IN ('like', 'comment')),
+    post_id    INTEGER NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+    is_read    BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Makes "my latest notifications" fast.
+CREATE INDEX IF NOT EXISTS notifications_user_idx
+    ON notifications (user_id, created_at);

@@ -143,3 +143,14 @@ class ProfileOut(BaseModel):
     created_at: datetime
     post_count: int
     like_count: int
+
+
+# A notification as the API sends it: "actor liked/commented post_title".
+class NotificationOut(BaseModel):
+    id: int
+    type: str
+    post_id: int
+    post_title: str
+    actor: str
+    is_read: bool
+    created_at: datetime

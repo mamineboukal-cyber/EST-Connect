@@ -47,6 +47,12 @@ a {
   color: #b8c0cc;
 }
 
+/* The bell is yellow when there are unread notifications. */
+.nav .has-unread {
+  color: #ffd257;
+  font-weight: bold;
+}
+
 /* ---------- Page column ---------- */
 
 .container {
@@ -190,6 +196,32 @@ a {
 
 .comment p {
   margin: 0.25rem 0;
+}
+
+/* ---------- Notifications ---------- */
+
+.notification-list {
+  list-style: none;
+  padding: 0;
+}
+
+.notification {
+  display: block;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  color: #222;
+  text-decoration: none;
+}
+
+.notification:hover {
+  background: #f7f9fc;
+}
+
+/* New (unread) notifications have a blue bar on the left. */
+.notification.unread {
+  border-left: 4px solid #1d5fbf;
 }
 
 /* ---------- Forms ---------- */

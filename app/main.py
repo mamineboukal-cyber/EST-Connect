@@ -8,6 +8,7 @@ from .auth import router as auth_router
 from .csrf import check_csrf
 from .errors import register_error_handlers
 from .logging_config import log_requests, setup_logging
+from .notifications import router as notifications_router
 from .posts import comments_router
 from .posts import router as posts_router
 from .programmes import router as programmes_router
@@ -45,6 +46,7 @@ app.include_router(comments_router)
 app.include_router(users_router)
 app.include_router(programmes_router)
 app.include_router(tags_router)
+app.include_router(notifications_router)
 
 @app.get("/api/hello")
 def hello():

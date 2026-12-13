@@ -65,6 +65,35 @@ function showVerifyNotice() {
   document.querySelector(".nav").after(notice);
 }
 
+// Show the number of unread notifications on the bell link.
+// Also called by notifications.js after it marks them as read.
+function updateBell(count) {
+  const bell = document.getElementById("nav-bell");
+  if (bell === null) {
+    return;
+  }
+  bell.textContent = "🔔 " + count;
+  if (count > 0) {
+    bell.classList.add("has-unread");
+  } else {
+    bell.classList.remove("has-unread");
+  }
+}
+
+// Add the bell link (to notifications.html) and load the unread count.
+async function addBell(navLinks) {
+  const bell = makeLink("🔔", "notifications.html");
+  bell.id = "nav-bell";
+  bell.title = "Notifications";
+  navLinks.append(bell);
+  try {
+    const data = await api("/notifications/unread-count");
+    updateBell(data.count);
+  } catch (error) {
+    // Not important enough to show an error: the bell stays without a number.
+  }
+}
+
 // Fill the right side of the nav bar, depending on who is logged in.
 async function loadNav() {
   const navLinks = document.getElementById("nav-links");
@@ -85,6 +114,7 @@ async function loadNav() {
 
   navLinks.append(name);
   navLinks.append(makeLink("New post", "form.html"));
+  await addBell(navLinks);
   navLinks.append(logoutButton);
 
   if (!user.email_verified) {
