@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from .auth import get_current_user, require_user
+from .auth import get_current_user, require_user, require_verified_user
 from .db import get_db
 from .models import CommentIn, CommentOut, PostIn, PostOut
 
@@ -121,9 +121,11 @@ def get_post(post_id: int, user=Depends(get_current_user), conn=Depends(get_db))
     return load_post(conn, post_id, user)
 
 
-# Create a post for the logged-in user.
+# Create a post for the logged-in user (email must be verified).
 @router.post("", status_code=201, response_model=PostOut)
-def create_post(data: PostIn, user=Depends(require_user), conn=Depends(get_db)):
+def create_post(
+    data: PostIn, user=Depends(require_verified_user), conn=Depends(get_db)
+):
     row = conn.execute(
         "INSERT INTO posts (author_id, title, body) VALUES (%s, %s, %s) "
         "RETURNING id",
@@ -163,9 +165,12 @@ def delete_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
 # ---------- Likes ----------
 
 
-# Like a post. "ON CONFLICT DO NOTHING" means liking twice is not an error.
+# Like a post (email must be verified).
+# "ON CONFLICT DO NOTHING" means liking twice is not an error.
 @router.post("/{post_id}/like")
-def like_post(post_id: int, user=Depends(require_user), conn=Depends(get_db)):
+def like_post(
+    post_id: int, user=Depends(require_verified_user), conn=Depends(get_db)
+):
     load_post(conn, post_id, user)
     conn.execute(
         "INSERT INTO likes (user_id, post_id) VALUES (%s, %s) "
@@ -209,10 +214,13 @@ def list_comments(post_id: int, conn=Depends(get_db)):
     return rows
 
 
-# Add a comment to a post, as the logged-in user.
+# Add a comment to a post, as the logged-in user (email must be verified).
 @router.post("/{post_id}/comments", status_code=201, response_model=CommentOut)
 def create_comment(
-    post_id: int, data: CommentIn, user=Depends(require_user), conn=Depends(get_db)
+    post_id: int,
+    data: CommentIn,
+    user=Depends(require_verified_user),
+    conn=Depends(get_db),
 ):
     load_post(conn, post_id, user)
     row = conn.execute(

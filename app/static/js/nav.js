@@ -25,6 +25,35 @@ async function logOut() {
   window.location.href = "index.html";
 }
 
+// Ask the API to send the verification email again, and show the answer.
+async function resendVerification(noticeText) {
+  try {
+    const data = await api("/auth/resend-verification", { method: "POST" });
+    noticeText.textContent = data.message;
+  } catch (error) {
+    noticeText.textContent = error.message;
+  }
+}
+
+// Show a notice under the nav bar when the user's email is not verified.
+function showVerifyNotice() {
+  const notice = document.createElement("div");
+  notice.className = "notice";
+
+  const noticeText = document.createElement("span");
+  noticeText.textContent =
+    "Your email is not verified yet: you can read, but not post, comment or like.";
+
+  const resendButton = document.createElement("button");
+  resendButton.textContent = "Resend verification email";
+  resendButton.addEventListener("click", function () {
+    resendVerification(noticeText);
+  });
+
+  notice.append(noticeText, resendButton);
+  document.querySelector(".nav").after(notice);
+}
+
 // Fill the right side of the nav bar, depending on who is logged in.
 async function loadNav() {
   const navLinks = document.getElementById("nav-links");
@@ -47,6 +76,10 @@ async function loadNav() {
   navLinks.append(name);
   navLinks.append(makeLink("New post", "form.html"));
   navLinks.append(logoutButton);
+
+  if (!user.email_verified) {
+    showVerifyNotice();
+  }
 }
 
 loadNav();

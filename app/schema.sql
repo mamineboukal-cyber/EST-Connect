@@ -38,3 +38,24 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 -- Makes "count the recent failures of this username" fast.
 CREATE INDEX IF NOT EXISTS login_attempts_username_idx
     ON login_attempts (username, created_at);
+
+
+-- Email verification (feature 3).
+-- email can be NULL in the database so old accounts keep working,
+-- but the API requires it for every new account.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT UNIQUE;
+
+-- When this column is first added, existing accounts get "true": they were
+-- created before verification existed, so we trust them. Right after, the
+-- default becomes "false" for every new account.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE users ALTER COLUMN email_verified SET DEFAULT false;
+
+-- One row per verification link. We store only the hash of the token.
+CREATE TABLE IF NOT EXISTS email_verifications (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    token_hash TEXT UNIQUE NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
