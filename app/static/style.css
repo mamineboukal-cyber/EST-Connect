@@ -1,14 +1,14 @@
 /* EST Connect: plain CSS. Change the colours here. */
 
 :root {
-  --dark: #0f3d3a;
-  --main: #0b7a6b;
-  --main-dark: #075a4f;
-  --soft: #e2f1ee;
-  --page: #f3f6f6;
-  --text: #1c2b2a;
-  --grey: #647472;
-  --accent: #e8b23a;
+  --dark: #0f4c2f;
+  --main: #1b6b43;
+  --main-dark: #0f4c2f;
+  --soft: #e3f1e9;
+  --page: #f4f8f5;
+  --text: #17281f;
+  --grey: #5f7268;
+  --accent: #d9a93a;
 }
 
 
@@ -17,9 +17,12 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  background: var(--page);
+  background: linear-gradient(180deg, #dcefe3 0, var(--page) 320px);
   color: var(--text);
   line-height: 1.6;
+  background-repeat: no-repeat;
+  background-color: var(--page);
+  min-height: 100vh;
 }
 
 [hidden] {
@@ -49,8 +52,12 @@ select:focus-visible {
   align-items: center;
   gap: 0.75rem;
   padding: 0.8rem 1.5rem;
-  background: var(--dark);
+  background: linear-gradient(90deg, var(--dark), var(--main));
   border-bottom: 4px solid var(--accent);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 }
 
 .nav a {
@@ -71,11 +78,11 @@ select:focus-visible {
 }
 
 .nav .nav-user {
-  color: #a9d6ce;
+  color: #d3eadd;
 }
 
 .nav .has-unread {
-  color: #ffd257;
+  color: #ffd87a;
   font-weight: bold;
 }
 
@@ -90,10 +97,12 @@ select:focus-visible {
 
 .card {
   background: #fff;
-  border: 1px solid #dbe6e4;
-  border-radius: 14px;
-  padding: 1.4rem;
+  border: none;
+  border-radius: 18px;
+  padding: 1.6rem;
   margin-bottom: 1.1rem;
+  box-shadow: 0 6px 20px rgba(15, 76, 47, 0.08);
+  transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .card h1,
@@ -204,10 +213,11 @@ select:focus-visible {
 .comment,
 .notification {
   background: #fff;
-  border: 1px solid #dbe6e4;
-  border-radius: 10px;
+  border: none;
+  border-radius: 14px;
   padding: 0.75rem 1rem;
   margin-bottom: 0.6rem;
+  box-shadow: 0 6px 20px rgba(15, 76, 47, 0.08);
 }
 
 .comment p {
@@ -246,10 +256,10 @@ select {
   margin-top: 0.25rem;
   padding: 0.6rem 0.75rem;
   font: inherit;
-  background: #fff;
+  background: #fbfdfc;
   color: var(--text);
-  border: 1px solid #bfd0cd;
-  border-radius: 8px;
+  border: 1px solid #c5dace;
+  border-radius: 12px;
 }
 
 .checkbox {
@@ -269,12 +279,14 @@ button {
   color: #fff;
   background: var(--main);
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
 }
 
 button:hover {
   background: var(--main-dark);
+  transform: translateY(-1px);
 }
 
 .nav button,
@@ -286,7 +298,7 @@ button:hover {
 
 .nav button {
   background: transparent;
-  border: 1px solid #6fa89f;
+  border: 1px solid #8fc3a6;
   padding: 0.3rem 0.8rem;
 }
 
@@ -358,12 +370,122 @@ button:hover {
 
 .pager a {
   background: #fff;
-  border: 1px solid #bfd0cd;
-  border-radius: 8px;
+  border: none;
+  border-radius: 999px;
   padding: 0.4rem 1rem;
   text-decoration: none;
+  box-shadow: 0 6px 20px rgba(15, 76, 47, 0.08);
+  font-weight: 600;
 }
 
 #older {
   margin-left: auto;
+}
+
+/* ---------- Modern effects ---------- */
+
+.container > h1 {
+  font-size: 2.1rem;
+  color: var(--dark);
+  letter-spacing: -0.02em;
+}
+
+.container > h1::after {
+  content: "";
+  display: block;
+  width: 3.5rem;
+  height: 5px;
+  margin-top: 0.3rem;
+  border-radius: 99px;
+  background: var(--accent);
+}
+
+#post-list .card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(15, 76, 47, 0.16);
+}
+
+.nav-links a:hover {
+  color: var(--accent);
+}
+
+/* ---------- Bold design ---------- */
+
+.container {
+  max-width: 46rem;
+}
+
+.container > h1 {
+  padding: 2.5rem 2rem;
+  border-radius: 24px;
+  background: linear-gradient(120deg, #0f4c2f, #1b6b43, #2f8f5b);
+  color: #fff;
+  font-size: 2.4rem;
+  box-shadow: 0 16px 34px rgba(15, 76, 47, 0.35);
+}
+
+.container > h1::after {
+  content: "The student blog of EST Tétouan";
+  width: auto;
+  height: auto;
+  margin-top: 0.5rem;
+  background: none;
+  font-size: 1rem;
+  font-weight: normal;
+  letter-spacing: 0;
+  opacity: 0.9;
+}
+
+#post-list .card {
+  border-top: 6px solid var(--main);
+}
+
+#post-list .card:nth-child(3n+2) {
+  border-top-color: #2f8f5b;
+}
+
+#post-list .card:nth-child(3n) {
+  border-top-color: #d9a93a;
+}
+
+button {
+  background: linear-gradient(120deg, #1b6b43, #2f8f5b);
+}
+
+button:hover {
+  filter: brightness(1.1);
+  background: linear-gradient(120deg, #155a37, #0f4c2f);
+}
+
+.danger,
+.danger:hover {
+  background: #dc2626;
+}
+
+.nav button,
+.nav button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* ---------- Logo ---------- */
+
+.brand {
+  width: 194px;
+  height: 44px;
+  background: url("img/EST_logo.jpeg") left center / contain no-repeat;
+  font-size: 0;
+}
+/* ---------- Home page logo ---------- */
+
+.hero-logo {
+  display: block;
+  width: 260px;
+  max-width: 80%;
+  height: auto;
+  margin: 0 auto 1.2rem;
+}
+
+.container > h1 {
+  padding: 1.4rem 1.8rem;
+  font-size: 1.8rem;
 }
