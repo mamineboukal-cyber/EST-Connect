@@ -26,3 +26,15 @@ CREATE TABLE IF NOT EXISTS likes (
     post_id INTEGER NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
     PRIMARY KEY (user_id, post_id)
 );
+
+-- Failed logins, used to block password guessing (see app/rate_limit.py).
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username   TEXT NOT NULL,
+    ip         TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Makes "count the recent failures of this username" fast.
+CREATE INDEX IF NOT EXISTS login_attempts_username_idx
+    ON login_attempts (username, created_at);

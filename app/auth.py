@@ -4,7 +4,14 @@ import bcrypt
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from .csrf import get_csrf_token
 from .db import get_db
+from .rate_limit import (
+    clear_failed_logins,
+    delete_old_attempts,
+    record_failed_login,
+    too_many_failed_logins,
+)
 from .models import LoginIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -32,23 +39,55 @@ def register(data: RegisterIn, conn=Depends(get_db)):
     return user
 
 
+# Return the IP address of the visitor (None if unknown).
+def client_ip(request: Request):
+    if request.client is None:
+        return None
+    return request.client.host
+
+
+# Log in. After 5 failed tries for a username in 15 minutes we answer 429.
+# The error message is the same for "unknown user" and "wrong password",
+# so an attacker cannot find out which usernames exist.
 @router.post("/login", response_model=UserOut)
 def login(data: LoginIn, request: Request, conn=Depends(get_db)):
+    username = data.username.strip()
+
+    delete_old_attempts(conn)
+    if too_many_failed_logins(conn, username):
+        conn.commit()
+        logger.warning("Login blocked (too many attempts) for %r", username)
+        raise HTTPException(
+            status_code=429, detail="Too many attempts, try again later."
+        )
+
     user = conn.execute(
         "SELECT id, username, password_hash FROM users WHERE username = %s",
-        (data.username.strip(),),
+        (username,),
     ).fetchone()
     if user is None or not bcrypt.checkpw(
         data.password.encode(), user["password_hash"].encode()
     ):
-        logger.warning("Failed login for username %r", data.username.strip())
+        record_failed_login(conn, username, client_ip(request))
+        conn.commit()
+        logger.warning("Failed login for username %r", username)
         raise HTTPException(
             status_code=401, detail="Incorrect username or password."
         )
+
+    clear_failed_logins(conn, username)
+    conn.commit()
     request.session.clear()
     request.session["user_id"] = user["id"]
     logger.info("User logged in: %s (id %s)", user["username"], user["id"])
     return user
+
+
+# Give the page its CSRF token (see csrf.py). The JavaScript sends it back
+# in the X-CSRF-Token header for every POST, PUT and DELETE.
+@router.get("/csrf")
+def csrf_token(request: Request):
+    return {"csrf_token": get_csrf_token(request)}
 
 
 # Log out: forget the logged-in user by emptying the session cookie.

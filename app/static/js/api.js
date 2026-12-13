@@ -1,3 +1,17 @@
+// The CSRF token of our session (see app/csrf.py). We fetch it only once
+// per page, the first time we need it.
+let csrfToken = null;
+
+// Return the CSRF token, asking the server for it the first time.
+async function getCsrfToken() {
+  if (csrfToken === null) {
+    const response = await fetch("/api/auth/csrf");
+    const data = await response.json();
+    csrfToken = data.csrf_token;
+  }
+  return csrfToken;
+}
+
 // Send a request to our API and return the JSON answer.
 // path is the part after /api, for example "/posts?page=2".
 // options can contain: method ("GET", "POST", ...) and body (a JS object).
@@ -11,6 +25,11 @@ async function api(path, options = {}) {
   if (options.body !== undefined) {
     fetchOptions.headers["Content-Type"] = "application/json";
     fetchOptions.body = JSON.stringify(options.body);
+  }
+
+  // Requests that change data must carry the CSRF token.
+  if (fetchOptions.method !== "GET") {
+    fetchOptions.headers["X-CSRF-Token"] = await getCsrfToken();
   }
 
   const response = await fetch("/api" + path, fetchOptions);

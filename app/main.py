@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from .auth import router as auth_router
+from .csrf import check_csrf
 from .errors import register_error_handlers
 from .logging_config import log_requests, setup_logging
 from .posts import comments_router
@@ -21,8 +22,11 @@ app = FastAPI(title="EST Connect")
 register_error_handlers(app)
 
 # Middlewares: the LAST one added runs FIRST on each request.
-# 1. SessionMiddleware reads the session cookie (request.session).
-# 2. log_requests is added last so it measures the whole request.
+# 1. check_csrf needs request.session, so it is added BEFORE SessionMiddleware
+#    (it runs after it).
+# 2. SessionMiddleware reads the session cookie (request.session).
+# 3. log_requests is added last so it measures the whole request.
+app.add_middleware(BaseHTTPMiddleware, dispatch=check_csrf)
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ["SECRET_KEY"],
