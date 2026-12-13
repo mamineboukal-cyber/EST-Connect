@@ -67,3 +67,17 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT CHECK (char_length(bio) <= 300);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS programme TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path TEXT;
+
+
+-- Tags (feature 5). Names are always lowercase (checked by PostIn too).
+CREATE TABLE IF NOT EXISTS tags (
+    id   INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL CHECK (name = lower(name))
+);
+
+-- Which post has which tag. Deleting a post (or a tag) deletes its rows here.
+CREATE TABLE IF NOT EXISTS post_tags (
+    post_id INTEGER NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+    tag_id  INTEGER NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+    PRIMARY KEY (post_id, tag_id)
+);

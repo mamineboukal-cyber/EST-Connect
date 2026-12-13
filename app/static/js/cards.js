@@ -37,6 +37,25 @@ function makePostMeta(post) {
   return meta;
 }
 
+// The address of the home page filtered by one tag.
+function tagUrl(tagName) {
+  return "index.html?tag=" + encodeURIComponent(tagName);
+}
+
+// Build the list of tags of a post: small links that filter by that tag.
+function makeTagList(tags) {
+  const list = document.createElement("p");
+  list.className = "tag-list";
+  for (const tagName of tags) {
+    const link = document.createElement("a");
+    link.className = "tag";
+    link.href = tagUrl(tagName);
+    link.textContent = "#" + tagName;
+    list.append(link);
+  }
+  return list;
+}
+
 // Build one card for one post. We only use textContent for user text.
 function makePostCard(post) {
   const card = document.createElement("article");
@@ -56,7 +75,7 @@ function makePostCard(post) {
   likes.className = "meta";
   likes.textContent = post.like_count + " like(s)";
 
-  card.append(title, makePostMeta(post), body, likes);
+  card.append(title, makePostMeta(post), body, makeTagList(post.tags), likes);
   return card;
 }
 

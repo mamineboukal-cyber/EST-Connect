@@ -101,6 +101,29 @@ a {
   font-size: 0.8rem;
 }
 
+/* Tags: small rounded links like "#python". */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tag {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #e6eefb;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.tag:hover {
+  background: #d3e1f7;
+}
+
+.small-heading {
+  font-size: 1rem;
+}
+
 .actions {
   display: flex;
   align-items: center;

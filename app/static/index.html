@@ -19,11 +19,24 @@
 
     <!-- A normal GET form: submitting it puts the filters in the URL. -->
     <form id="filters" class="filters" method="get" action="index.html">
+      <input id="q" name="q" type="search" maxlength="100" placeholder="Search posts">
       <select id="programme" name="programme">
         <option value="">All programmes</option>
       </select>
-      <button type="submit">Filter</button>
+      <!-- Keeps the chosen tag when the form is sent again. -->
+      <input id="tag" name="tag" type="hidden">
+      <button type="submit">Search</button>
     </form>
+
+    <p id="active-tag" class="meta" hidden>
+      Posts tagged <strong id="active-tag-name"></strong> ·
+      <a href="index.html">clear all filters</a>
+    </p>
+
+    <section class="card">
+      <h2 class="small-heading">Popular tags</h2>
+      <p id="popular-tags" class="tag-list"></p>
+    </section>
 
     <p id="empty" class="meta" hidden>No posts yet</p>
     <div id="post-list"></div>

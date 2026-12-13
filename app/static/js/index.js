@@ -19,8 +19,17 @@ async function loadPosts() {
   }
 }
 
-// Fill the programme dropdown and select the programme of the URL.
+// Put the filters of the URL back into the form, so the student sees them.
 async function loadFilters() {
+  document.getElementById("q").value = urlParams.get("q") || "";
+
+  const tag = urlParams.get("tag");
+  if (tag) {
+    document.getElementById("tag").value = tag;
+    document.getElementById("active-tag-name").textContent = "#" + tag;
+    document.getElementById("active-tag").hidden = false;
+  }
+
   const select = document.getElementById("programme");
   try {
     await fillProgrammeSelect(select, urlParams.get("programme"));
@@ -29,5 +38,26 @@ async function loadFilters() {
   }
 }
 
+// Show the most used tags, each one a link with its number of posts.
+async function loadPopularTags() {
+  const list = document.getElementById("popular-tags");
+  try {
+    const tags = await api("/tags");
+    if (tags.length === 0) {
+      list.textContent = "No tags yet.";
+    }
+    for (const tag of tags) {
+      const link = document.createElement("a");
+      link.className = "tag";
+      link.href = tagUrl(tag.name);
+      link.textContent = "#" + tag.name + " (" + tag.count + ")";
+      list.append(link);
+    }
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
 loadFilters();
+loadPopularTags();
 loadPosts();

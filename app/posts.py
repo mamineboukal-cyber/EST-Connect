@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from .auth import get_current_user, require_user, require_verified_user
 from .db import get_db
 from .models import CommentIn, CommentOut, PostIn, PostOut
+from .tags import save_post_tags
 
 # Number of posts shown on one page of the home page.
 PAGE_SIZE = 5
@@ -31,6 +32,21 @@ def empty_to_none(value):
     return value
 
 
+# Turn the search text into a pattern for ILIKE ("contains, any case").
+# In ILIKE, % means "any text" and _ means "any character". If the student
+# searches for "100%", the % must be a normal character: we put a backslash
+# before it (and before a backslash itself) so PostgreSQL does not treat it
+# as a wildcard. Returns None when there is nothing to search.
+def search_pattern(text):
+    if text is None or text.strip() == "":
+        return None
+    text = text.strip()
+    text = text.replace("\\", "\\\\")
+    text = text.replace("%", "\\%")
+    text = text.replace("_", "\\_")
+    return "%" + text + "%"
+
+
 # The ONE query that reads posts, used for the list AND for a single post.
 # It uses named placeholders like %(author)s: psycopg fills them from a dict.
 # Each filter is optional: "%(author)s::text IS NULL OR ..." means
@@ -44,12 +60,26 @@ POSTS_QUERY = """
            EXISTS (
                SELECT 1 FROM likes l
                WHERE l.post_id = p.id AND l.user_id = %(me)s
-           ) AS liked_by_me
+           ) AS liked_by_me,
+           ARRAY(
+               SELECT t.name FROM post_tags pt
+               JOIN tags t ON t.id = pt.tag_id
+               WHERE pt.post_id = p.id
+               ORDER BY t.name
+           ) AS tags
     FROM posts p
     JOIN users u ON u.id = p.author_id
     WHERE (%(post_id)s::integer IS NULL OR p.id = %(post_id)s)
       AND (%(programme)s::text IS NULL OR u.programme = %(programme)s)
       AND (%(author)s::text IS NULL OR u.username = %(author)s)
+      AND (%(pattern)s::text IS NULL
+           OR p.title ILIKE %(pattern)s
+           OR p.body ILIKE %(pattern)s)
+      AND (%(tag)s::text IS NULL OR EXISTS (
+               SELECT 1 FROM post_tags pt
+               JOIN tags t ON t.id = pt.tag_id
+               WHERE pt.post_id = p.id AND t.name = %(tag)s
+           ))
     ORDER BY p.created_at DESC, p.id DESC
     LIMIT %(limit)s OFFSET %(offset)s
 """
@@ -57,13 +87,23 @@ POSTS_QUERY = """
 
 # Run POSTS_QUERY with the given filters and return the list of posts.
 def fetch_posts(
-    conn, user, post_id=None, programme=None, author=None, limit=1, offset=0
+    conn,
+    user,
+    post_id=None,
+    programme=None,
+    author=None,
+    q=None,
+    tag=None,
+    limit=1,
+    offset=0,
 ):
     params = {
         "me": user_id_or_none(user),
         "post_id": post_id,
         "programme": programme,
         "author": author,
+        "pattern": search_pattern(q),
+        "tag": tag,
         "limit": limit,
         "offset": offset,
     }
@@ -117,21 +157,29 @@ def count_likes(conn, post_id):
 
 
 # List posts, newest first, PAGE_SIZE per page.
-# Optional filters: ?programme=GI (author's programme), ?author=username.
+# Optional filters, which can be combined: ?programme=GI (author's
+# programme), ?author=username, ?q=text (search), ?tag=python.
 # We ask for one extra post: if it comes back, there is a next page.
+# The filters are in the SQL query itself, so has_next stays correct.
 @router.get("")
 def list_posts(
     page: int = Query(default=1, ge=1),
     programme: str | None = Query(default=None, max_length=10),
     author: str | None = Query(default=None, max_length=40),
+    q: str | None = Query(default=None, max_length=100),
+    tag: str | None = Query(default=None, max_length=30),
     user=Depends(get_current_user),
     conn=Depends(get_db),
 ):
+    if tag is not None:
+        tag = tag.strip().lower()
     rows = fetch_posts(
         conn,
         user,
         programme=empty_to_none(programme),
         author=empty_to_none(author),
+        q=q,
+        tag=empty_to_none(tag),
         limit=PAGE_SIZE + 1,
         offset=(page - 1) * PAGE_SIZE,
     )
@@ -157,6 +205,7 @@ def create_post(
         "RETURNING id",
         (user["id"], data.title, data.body),
     ).fetchone()
+    save_post_tags(conn, row["id"], data.tags)
     conn.commit()
     logger.info("Post %s created by user %s", row["id"], user["id"])
     return load_post(conn, row["id"], user)
@@ -173,6 +222,7 @@ def update_post(
         "UPDATE posts SET title = %s, body = %s WHERE id = %s",
         (data.title, data.body, post_id),
     )
+    save_post_tags(conn, post_id, data.tags)
     conn.commit()
     return load_post(conn, post_id, user)
 

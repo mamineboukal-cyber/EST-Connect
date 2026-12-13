@@ -32,6 +32,19 @@ class UserOut(BaseModel):
     email_verified: bool
 
 
+# Rules for tags: at most 5 per post, 2 to 30 characters,
+# only letters, digits and dashes.
+MAX_TAGS = 5
+
+
+# True if every character of the tag is a letter, a digit or a dash.
+def has_only_tag_characters(tag):
+    for character in tag:
+        if not (character.isalnum() or character == "-"):
+            return False
+    return True
+
+
 # Data the browser sends to create or edit a post.
 # str_strip_whitespace removes spaces at both ends BEFORE the length checks,
 # so a title made only of spaces is refused.
@@ -40,6 +53,26 @@ class PostIn(BaseModel):
 
     title: str = Field(min_length=1, max_length=120)
     body: str = Field(min_length=1)
+    tags: list[str] = Field(default_factory=list)
+
+    # Clean the tags: lowercase, no empty tag, no duplicates, then check
+    # the rules above. Returns the clean list.
+    @field_validator("tags")
+    @classmethod
+    def check_tags(cls, tags):
+        clean_tags = []
+        for tag in tags:
+            tag = tag.strip().lower()
+            if tag == "" or tag in clean_tags:
+                continue
+            if len(tag) < 2 or len(tag) > 30:
+                raise ValueError("Each tag must have 2 to 30 characters.")
+            if not has_only_tag_characters(tag):
+                raise ValueError("Tags can only contain letters, digits and dashes.")
+            clean_tags.append(tag)
+        if len(clean_tags) > MAX_TAGS:
+            raise ValueError("A post can have at most 5 tags.")
+        return clean_tags
 
 
 # A post as the API sends it back to the browser.
@@ -53,6 +86,7 @@ class PostOut(BaseModel):
     author_programme: str | None
     like_count: int
     liked_by_me: bool
+    tags: list[str]
 
 
 # Data the browser sends to add a comment.

@@ -3,6 +3,19 @@ const postId = new URLSearchParams(window.location.search).get("id");
 
 const titleInput = document.getElementById("title");
 const bodyInput = document.getElementById("body");
+const tagsInput = document.getElementById("tags");
+
+// Turn "python, exams , ,stage" into ["python", "exams", "stage"].
+function readTags() {
+  const tags = [];
+  for (const part of tagsInput.value.split(",")) {
+    const tag = part.trim();
+    if (tag !== "") {
+      tags.push(tag);
+    }
+  }
+  return tags;
+}
 
 // Prepare the page: only logged-in users may write.
 // In edit mode, load the post and pre-fill the fields (author only).
@@ -26,6 +39,7 @@ async function start() {
     }
     titleInput.value = post.title;
     bodyInput.value = post.body;
+    tagsInput.value = post.tags.join(", ");
   } catch (error) {
     showError(error.message);
   }
@@ -46,7 +60,11 @@ async function onFormSubmit(event) {
   try {
     const post = await api(path, {
       method: method,
-      body: { title: titleInput.value, body: bodyInput.value },
+      body: {
+        title: titleInput.value,
+        body: bodyInput.value,
+        tags: readTags(),
+      },
     });
     window.location.href = "post.html?id=" + post.id;
   } catch (error) {
