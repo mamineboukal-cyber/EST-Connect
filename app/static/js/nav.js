@@ -1,5 +1,5 @@
 // Ask the API who is logged in.
-// Returns the user ({id, username}), or null if nobody is logged in.
+// Returns the user ({id, username, email, email_verified}), or null.
 async function getCurrentUser() {
   try {
     return await api("/auth/me");
@@ -34,35 +34,6 @@ function makeProfileLink(username) {
 async function logOut() {
   await api("/auth/logout", { method: "POST" });
   window.location.href = "index.html";
-}
-
-// Ask the API to send the verification email again, and show the answer.
-async function resendVerification(noticeText) {
-  try {
-    const data = await api("/auth/resend-verification", { method: "POST" });
-    noticeText.textContent = data.message;
-  } catch (error) {
-    noticeText.textContent = error.message;
-  }
-}
-
-// Show a notice under the nav bar when the user's email is not verified.
-function showVerifyNotice() {
-  const notice = document.createElement("div");
-  notice.className = "notice";
-
-  const noticeText = document.createElement("span");
-  noticeText.textContent =
-    "Your email is not verified yet: you can read, but not post, comment or like.";
-
-  const resendButton = document.createElement("button");
-  resendButton.textContent = "Resend verification email";
-  resendButton.addEventListener("click", function () {
-    resendVerification(noticeText);
-  });
-
-  notice.append(noticeText, resendButton);
-  document.querySelector(".nav").after(notice);
 }
 
 // Show the number of unread notifications on the bell link.
@@ -100,8 +71,12 @@ async function loadNav() {
   const user = await getCurrentUser();
 
   if (user === null) {
-    navLinks.append(makeLink("Register", "register.html"));
     navLinks.append(makeLink("Log in", "login.html"));
+
+    // Sign up uses the same Google flow; this mode only changes the page text.
+    const signupLink = makeLink("Sign up", "login.html?mode=signup");
+    signupLink.className = "button nav-signup";
+    navLinks.append(signupLink);
     return;
   }
 
@@ -116,10 +91,6 @@ async function loadNav() {
   navLinks.append(makeLink("New post", "form.html"));
   await addBell(navLinks);
   navLinks.append(logoutButton);
-
-  if (!user.email_verified) {
-    showVerifyNotice();
-  }
 }
 
 loadNav();

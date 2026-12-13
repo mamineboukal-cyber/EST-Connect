@@ -15,16 +15,30 @@
   <main class="container">
     <p id="error" class="error" hidden></p>
 
-    <h1>Log in</h1>
-    <form id="login-form" class="card">
-      <label for="username">Username</label>
-      <input id="username" name="username" required maxlength="40">
+    <div class="card">
+      <h1 id="login-title">Log in</h1>
+      <p>
+        <span id="login-intro">Welcome back! Use your Google account.</span>
+        Accepted email domains:
+        <strong id="allowed-domains">loading...</strong>
+      </p>
 
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" required>
+      <!-- A normal link: the server starts the Google login and redirects. -->
+      <p>
+        <a id="google-button" class="button" href="/api/auth/google/login">Log in with Google</a>
+      </p>
 
-      <button type="submit">Log in</button>
-    </form>
+      <p class="meta">
+        Google verifies your email address and sends us only your name and
+        email. EST Connect never sees your Google password.
+      </p>
+    </div>
+
+    <!-- The link under the card switches between log in and sign up. -->
+    <p class="meta">
+      <span id="mode-question">New here?</span>
+      <a id="mode-link" href="login.html?mode=signup">Sign up</a>
+    </p>
   </main>
 
   <script src="js/api.js"></script>

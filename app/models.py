@@ -5,24 +5,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .programmes import is_valid_programme
 
 
-class RegisterIn(BaseModel):
-    username: str = Field(min_length=1, max_length=40)
-    email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=8)
-
-    # Emails are not case sensitive: we always store them in lowercase,
-    # without spaces at both ends.
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, value):
-        return value.strip().lower()
-
-
-class LoginIn(BaseModel):
-    username: str
-    password: str
-
-
 # The logged-in user as the API sends it (never the password hash).
 # email is None for old accounts created before emails were required.
 class UserOut(BaseModel):
